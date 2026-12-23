@@ -8,7 +8,7 @@ Guía para agentes de IA y colaboradores. Si cambias la arquitectura, el esquema
 - Autenticación con email/contraseña (Firebase Auth) y datos en Cloud Firestore con persistencia offline (offline-first).
 - Plataformas soportadas: **Android, Web y Windows**. iOS, macOS y Linux no están configurados (`DefaultFirebaseOptions.currentPlatform` lanza `UnsupportedError`).
 - Toda la interfaz, los mensajes al usuario y los comentarios están en **español**. El código (clases, métodos, variables) está en inglés. Mantén esa convención.
-- El proyecto **no es un repositorio git** actualmente. No hay ramas, historial ni hooks.
+- El proyecto es un repositorio git con rama `main` y remoto `origin` en `https://github.com/MaxPowerForce/max-tareas` (**privado**). No hay hooks, CI ni ramas adicionales. La identidad local de git usa el email noreply de GitHub (`358775856+MaxPowerForce@users.noreply.github.com`).
 - `README.md` sigue siendo la plantilla genérica de Flutter; este archivo es la documentación de referencia.
 
 ## Stack
