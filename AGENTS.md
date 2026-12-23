@@ -15,8 +15,8 @@ Guía para agentes de IA y colaboradores. Si cambias la arquitectura, el esquema
 
 - Flutter 3.50.1 (stable), Dart SDK `^3.14.0`, Material 3.
 - Tema claro/oscuro según el sistema, con `colorSchemeSeed = 0xFF2564CF`.
-- Dependencias: `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`, `cupertino_icons`, `provider ^6.1.6` (declarado pero **sin uso** en `lib/`), `material_ui ^1.1.0`.
-- `material_ui`: en Flutter 3.50 `package:flutter/material.dart` está deprecado y el analizador pide `package:material_ui/material_ui.dart`. El código de `lib/` aún usa `flutter/material.dart` (avisos `deprecated_member_use`). En código nuevo importa `material_ui`; no hace falta migrar todo de golpe.
+- Dependencias: `firebase_core ^5.2.0`, `firebase_auth ^7.1.0`, `cloud_firestore ^7.2.0`, `cupertino_icons`, `provider ^6.1.6` (declarado pero **sin uso** en `lib/`), `material_ui ^1.1.0` (resuelto `1.13.0`).
+- `material_ui`: en Flutter 3.50 `package:flutter/material.dart` está deprecado. Todo `lib/` importa ya `package:material_ui/material_ui.dart`; usa siempre ese import en código nuevo (también en tests).
 - Lints: `flutter_lints ^6.0.0` vía `analysis_options.yaml`. El analizador excluye `build/`, `android/`, `windows/` y `web/`.
 
 ## Comandos
@@ -52,7 +52,8 @@ lib/
     home_page.dart           Pantalla principal (lista, filtros, menú lateral, panel)
     task_detail_page.dart    Detalle de tarea: panel lateral o pantalla completa
 test/
-  widget_test.dart           Test plantilla obsoleto (falla; ver "Estado conocido")
+  models_test.dart           Tests unitarios de modelos y findOption
+  utils_test.dart            Tests unitarios de fechas, paleta y norm
 android/, web/, windows/     Plataformas configuradas
 firebase.json, .firebaserc   Configuración de FlutterFire CLI y Hosting
 ```
@@ -86,7 +87,7 @@ Los IDs de documento se autogeneran. Las reglas de seguridad de Firestore no est
 
 - `Task.sortKey => order ?? -createdAt.millisecondsSinceEpoch.toDouble()`.
 - Las tareas nuevas reciben `order = -now.millisecondsSinceEpoch.toDouble()` para quedar arriba.
-- `Task.fromDoc` tolera campos ausentes con valores por defecto; mantenlo así al añadir campos.
+- `Task.fromMap(id, data)` construye la tarea desde un mapa (testeable sin Firebase) y `Task.fromDoc` delega en él. Toleran campos ausentes con valores por defecto; mantenlo así al añadir campos.
 - `copyWith` incluye `clearDueDate` y `clearMyDay` para borrar valores nulos.
 
 ### `Project` (`projects`)
@@ -100,7 +101,7 @@ Los IDs de documento se autogeneran. Las reglas de seguridad de Firestore no est
 ## Reglas e invariantes
 
 - **Firestore solo se toca desde `lib/repository.dart`.** No añadas llamadas a Firestore en páginas o widgets; amplía `Repository`.
-- **Escrituras sin `await` a propósito**: Firestore aplica los cambios en local al instante y los sincroniza cuando hay conexión. Las páginas llaman a los métodos y encadenan `.catchError((_) {})`. No las conviertas en `await` con spinners ni bloques al usuario.
+- **Escrituras sin `await` a propósito**: Firestore aplica los cambios en local al instante y los sincroniza cuando hay conexión. Las páginas llaman a los métodos y encadenan `.catchError((_) {})`. En `Repository`, las escrituras fire-and-forget que no devuelven `Future` (`addTask`, `addProject`, `addOption`) usan `.ignore()` para no dejar errores asíncronos sin capturar. No las conviertas en `await` con spinners ni bloques al usuario.
 - **Lecturas reactivas**: las listas se consumen con `watchTasks()`, `watchProjects()` y `watchOptions()` (streams + `StreamBuilder`). No uses `.get()` para listas reactivas.
 - **`updateTask` guarda los campos editables y elimina `order` y `createdAt`** antes de actualizar, para no pisar un reordenamiento ni la fecha de creación. Para cambios puntuales (check, estrella, mi día, categoría, lugar, proyecto, orden) usa `patchTask(id, {...})`.
 - **Reordenar** solo escribe `order` con el punto medio entre vecinos (`patchTask`). El orden se calcula en `_reorder` de `home_page.dart`.
@@ -169,19 +170,15 @@ Los IDs de documento se autogeneran. Las reglas de seguridad de Firestore no est
 
 ## Tests y estado conocido
 
-- **`flutter test` falla actualmente**: `test/widget_test.dart` es el test plantilla del contador, está obsoleto (importa `material_ui`, monta `MyApp` sin inicializar Firebase y espera textos `'0'`/`'1'`). No hay tests reales todavía. Si escribes tests, los de widgets necesitan mockear Firebase (`firebase_auth`, `cloud_firestore`) o extraer lógica testeable; los de `models.dart`, `utils.dart` y `Repository` son más directos.
-- **`flutter analyze` (Flutter 3.50.1) reporta 10 issues** (8 `info`, 2 `warning`); no introduzcas nuevos:
-  - 5 × `deprecated_member_use` por `package:flutter/material.dart` en `main.dart`, `pages/home_page.dart`, `pages/login_page.dart`, `pages/task_detail_page.dart` y `widgets.dart` → usar `package:material_ui/material_ui.dart`;
-  - 2 × `unnecessary_non_null_assertion` en `home_page.dart:333-334` (`openTask!`);
-  - `unintended_html_in_doc_comment` en `home_page.dart:33` (comentario con `<id>`);
-  - `unnecessary_underscores` en `home_page.dart:569` (`(_, __)`);
-  - `use_null_aware_elements` en `home_page.dart:933`.
-- No hay `flutter_test` de integración ni CI configurado.
-- Pendiente/no implementado: edición de `dueDate` en la UI, uso de `provider`, soporte iOS/macOS/Linux, documentación real en `README.md`.
+- **`flutter test` pasa** con 21 tests unitarios que no inicializan Firebase: `test/models_test.dart` (modelos, `fromMap`, `toMap`, `copyWith`, `sortKey`, `findOption`) y `test/utils_test.dart` (`dayKey`, `dateOnly`, `fmtDate`, `isOverdue`, `norm`). Los modelos exponen `fromMap(id, data)` para poder probarlos sin `DocumentSnapshot` (que es `sealed`).
+- **`flutter analyze` termina sin issues** (`No issues found!`). Todo `lib/` usa `package:material_ui/material_ui.dart`.
+- No hay tests de widgets/páginas ni de `Repository` (necesitarían mockear Firebase o extraer lógica); no hay tests de integración configurados.
+- `dart format` (versión actual) marcaría cambios en casi todo `lib/`; no reformatees archivos completos para no ensuciar el diff. Formatea solo lo que toques si hace falta.
+- Pendiente/no implementado: edición de `dueDate` en la UI, uso de `provider`, soporte iOS/macOS/Linux, documentación real en `README.md`, dividir `home_page.dart` (≈1000 líneas), accesibilidad con etiquetas en los selectores de color de `EditOptionDialog`.
 
 ## Convenciones para cambios
 
-1. Nuevas operaciones de datos → método en `Repository` + campos/`fromDoc`/`toMap`/`copyWith` en `models.dart` si aplica.
+1. Nuevas operaciones de datos → método en `Repository` + campos/`fromMap`/`fromDoc`/`toMap`/`copyWith` en `models.dart` si aplica (`fromDoc` debe delegar en `fromMap`).
 2. Mantén los textos visibles y comentarios nuevos en español; nombres de código en inglés.
 3. No uses `await` en escrituras de Firestore salvo en las operaciones que ya lo hacen (borrados con batch y consultas previas); respeta el patrón offline-first.
 4. Libera controladores, `Timer`, `FocusNode` y streams en `dispose`.

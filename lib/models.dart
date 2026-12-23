@@ -59,10 +59,10 @@ class Task {
     this.order,
   });
 
-  factory Task.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data() ?? <String, dynamic>{};
+  /// Construye la tarea a partir de un mapa de Firestore (testeable sin Firebase).
+  factory Task.fromMap(String id, Map<String, dynamic> d) {
     return Task(
-      id: doc.id,
+      id: id,
       title: (d['title'] ?? '') as String,
       projectId: (d['projectId'] ?? '') as String,
       categoryId: (d['categoryId'] ?? '') as String,
@@ -79,6 +79,9 @@ class Task {
       order: (d['order'] as num?)?.toDouble(),
     );
   }
+
+  factory Task.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
+      Task.fromMap(doc.id, doc.data() ?? const <String, dynamic>{});
 
   Map<String, dynamic> toMap() => {
         'title': title,
@@ -142,14 +145,17 @@ class Project {
     required this.createdAt,
   });
 
-  factory Project.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data() ?? <String, dynamic>{};
+  /// Construye el proyecto a partir de un mapa de Firestore.
+  factory Project.fromMap(String id, Map<String, dynamic> d) {
     return Project(
-      id: doc.id,
+      id: id,
       name: (d['name'] ?? '') as String,
       createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
+
+  factory Project.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
+      Project.fromMap(doc.id, doc.data() ?? const <String, dynamic>{});
 }
 
 /// Una opción seleccionable: categoría o lugar, con su color de fondo.
@@ -172,16 +178,19 @@ class OptionItem {
     required this.createdAt,
   });
 
-  factory OptionItem.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final d = doc.data() ?? <String, dynamic>{};
+  /// Construye la opción a partir de un mapa de Firestore.
+  factory OptionItem.fromMap(String id, Map<String, dynamic> d) {
     return OptionItem(
-      id: doc.id,
+      id: id,
       kind: (d['kind'] ?? 'category') as String,
       name: (d['name'] ?? '') as String,
       color: (d['color'] ?? 0xFFE0E0E0) as int,
       createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
+
+  factory OptionItem.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) =>
+      OptionItem.fromMap(doc.id, doc.data() ?? const <String, dynamic>{});
 }
 
 /// Busca una opción por id (devuelve null si el id está vacío o no existe).

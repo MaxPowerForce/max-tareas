@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../repository.dart';
@@ -125,7 +125,7 @@ class _TaskDetailState extends State<TaskDetail> {
       '¿Eliminar tarea?',
       'Esta acción no se puede deshacer.',
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
     _deleted = true;
     widget.repo.deleteTask(_t.id).catchError((_) {});
     if (widget.embedded) {

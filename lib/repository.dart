@@ -40,7 +40,7 @@ class Repository {
   // instante y las sube cuando hay conexión.
 
   void addTask(Task t) {
-    _tasks.add(t.toMap());
+    _tasks.add(t.toMap()).ignore();
   }
 
   /// Guarda los campos editables de la tarea. No toca 'order' ni 'createdAt'
@@ -61,7 +61,7 @@ class Repository {
 
   String addProject(String name) {
     final ref = _projects.doc();
-    ref.set({'name': name, 'createdAt': Timestamp.now()});
+    ref.set({'name': name, 'createdAt': Timestamp.now()}).ignore();
     return ref.id;
   }
 
@@ -89,7 +89,7 @@ class Repository {
       'name': name,
       'color': color,
       'createdAt': Timestamp.now(),
-    });
+    }).ignore();
     return ref.id;
   }
 

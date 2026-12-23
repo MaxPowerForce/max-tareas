@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
 import '../repository.dart';
@@ -30,7 +30,7 @@ class _HomePageState extends State<HomePage> {
   late final Stream<List<OptionItem>> _optionsStream = _repo.watchOptions();
 
   /// Selección actual: 'myday', 'important', 'tasks', 'done'
-  /// o 'project:<id>' (dentro de un proyecto).
+  /// o `project:<id>` (dentro de un proyecto).
   String _sel = 'myday';
 
   /// Si la sección "Proyectos" del menú está desplegada.
@@ -165,27 +165,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<String?> _askText(String title, {String initial = ''}) {
-    final c = TextEditingController(text: initial);
     return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, c.text.trim()),
-            child: const Text('Aceptar'),
-          ),
-        ],
-      ),
+      builder: (_) => _AskTextDialog(title: title, initial: initial),
     );
   }
 
@@ -214,7 +196,7 @@ class _HomePageState extends State<HomePage> {
       '¿Eliminar proyecto?',
       'Se borrará "${p.name}". Sus tareas no se borran: pasarán a no tener proyecto.',
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
     if (_sel == 'project:${p.id}') setState(() => _sel = 'tasks');
     _repo.deleteProject(p.id).catchError((_) {});
   }
@@ -330,8 +312,8 @@ class _HomePageState extends State<HomePage> {
                               SizedBox(
                                 width: _panelWidth,
                                 child: TaskDetail(
-                                  key: ValueKey(openTask!.id),
-                                  task: openTask!,
+                                  key: ValueKey(openTask.id),
+                                  task: openTask,
                                   projects: projects,
                                   options: options,
                                   repo: _repo,
@@ -464,7 +446,8 @@ class _HomePageState extends State<HomePage> {
         trailing: IconButton(
           tooltip: 'Cerrar sesión',
           icon: const Icon(Icons.logout),
-          onPressed: () => FirebaseAuth.instance.signOut(),
+          onPressed: () =>
+              FirebaseAuth.instance.signOut().catchError((_) {}),
         ),
       ),
     ]);
@@ -566,7 +549,7 @@ class _HomePageState extends State<HomePage> {
     } else {
       body = ListView.separated(
         itemCount: visible.length,
-        separatorBuilder: (_, __) => const Divider(height: 1),
+        separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (_, i) =>
             _taskRow(visible[i], visible, projects, options, compact, touch),
       );
@@ -930,7 +913,7 @@ class _HomePageState extends State<HomePage> {
                       style: TextStyle(
                           color: Theme.of(context).hintColor, fontSize: 12),
                     ),
-                  if (chipsBelow != null) chipsBelow,
+                  ?chipsBelow,
                 ],
               ),
             ),
@@ -1003,6 +986,51 @@ class _HomePageState extends State<HomePage> {
           child: row,
         );
       },
+    );
+  }
+}
+
+/// Diálogo para pedir un texto (nombre de proyecto, etc.).
+/// Mantiene el controlador en su propio State para liberarlo al cerrarse.
+class _AskTextDialog extends StatefulWidget {
+  const _AskTextDialog({required this.title, this.initial = ''});
+
+  final String title;
+  final String initial;
+
+  @override
+  State<_AskTextDialog> createState() => _AskTextDialogState();
+}
+
+class _AskTextDialogState extends State<_AskTextDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        onSubmitted: (v) => Navigator.pop(context, v.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Aceptar'),
+        ),
+      ],
     );
   }
 }

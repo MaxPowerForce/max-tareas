@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'models.dart';
 import 'repository.dart';
@@ -195,24 +195,27 @@ class _EditOptionDialogState extends State<EditOptionDialog> {
   void _save() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
-    if (widget.option == null) {
+    final option = widget.option;
+    if (option == null) {
       final id = widget.repo.addOption(widget.kind, name, _color);
       Navigator.pop(context, id);
     } else {
-      widget.repo.updateOption(widget.option!.id, name, _color).catchError((_) {});
+      widget.repo.updateOption(option.id, name, _color).catchError((_) {});
       Navigator.pop(context);
     }
   }
 
   Future<void> _delete() async {
+    final option = widget.option;
+    if (option == null) return;
     final ok = await confirmDialog(
       context,
       '¿Eliminar opción?',
       'Se quitará también de las tareas que la usen.',
     );
-    if (!ok) return;
-    widget.repo.deleteOption(widget.option!).catchError((_) {});
-    if (mounted) Navigator.pop(context);
+    if (!ok || !mounted) return;
+    widget.repo.deleteOption(option).catchError((_) {});
+    Navigator.pop(context);
   }
 
   @override
