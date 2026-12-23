@@ -50,6 +50,9 @@ app.*.map.json
 # Firebase CLI local cache
 .firebase/
 
+# Salidas de Playwright MCP (snapshots, capturas, etc.)
+.playwright-mcp/
+
 # Secretos locales (nunca subir al repositorio)
 .env
 .env.*
