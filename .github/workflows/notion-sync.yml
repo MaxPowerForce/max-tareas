@@ -1,9 +1,6 @@
 name: Sincronizar Notion
 
 on:
-  push:
-    branches: [feat/notion-sync]
-    paths: ['.github/workflows/notion-sync.yml']
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
