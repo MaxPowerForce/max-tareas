@@ -1,6 +1,11 @@
 name: Sincronizar Notion
 
 on:
+  push:
+    branches:
+      - maintenance/one-time-notion-sync
+    paths:
+      - '.github/workflows/notion-sync.yml'
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -51,5 +56,5 @@ jobs:
           TZ_NAME: ${{ vars.TZ_NAME || 'Europe/Madrid' }}
           EVENT_NAME: ${{ github.event_name }}
           INPUT_MODE: ${{ inputs.modo }}
-          VAR_LIVE: ${{ github.event_name == 'schedule' && vars.SYNC_LIVE || 'false' }}
+          VAR_LIVE: ${{ github.event_name == 'push' && 'true' || github.event_name == 'schedule' && vars.SYNC_LIVE || 'false' }}
           ALLOW_BULK: ${{ github.event_name == 'workflow_dispatch' && inputs.modo == 'aplicar' && inputs.permitir_lote && '1' || '0' }}
