@@ -1,0 +1,55 @@
+name: Sincronizar Notion
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'Prueba no escribe datos. Aplicar sincroniza los cambios.'
+        type: choice
+        options:
+          - prueba
+          - aplicar
+        default: prueba
+      permitir_lote:
+        description: 'Permitir superar los límites de creación y borrado en esta ejecución'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notion-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/notion-sync
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Comprobar el sincronizador
+        run: npm test
+      - name: Instalar dependencias
+        run: npm install --omit=dev --no-audit --no-fund
+      - name: Sincronizar
+        run: npm run sync
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
+          NOTION_DATA_SOURCE_ID: ${{ secrets.NOTION_DATA_SOURCE_ID }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FIREBASE_UID: ${{ secrets.FIREBASE_UID }}
+          TZ_NAME: ${{ vars.TZ_NAME || 'Europe/Madrid' }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_MODE: ${{ inputs.modo }}
+          VAR_LIVE: ${{ github.event_name == 'schedule' && vars.SYNC_LIVE || 'false' }}
+          ALLOW_BULK: ${{ github.event_name == 'workflow_dispatch' && inputs.modo == 'aplicar' && inputs.permitir_lote && '1' || '0' }}

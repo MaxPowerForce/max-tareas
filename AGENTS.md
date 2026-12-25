@@ -16,6 +16,7 @@ Guía para agentes de IA y colaboradores. Si cambias la arquitectura, el esquema
 - **lucide-react** para iconos.
 - CSS propio con variables custom (`src/index.css`), tema claro/oscuro según `prefers-color-scheme`, color semilla `#2564CF`.
 - **Vitest** para tests unitarios.
+- Sincronización opcional con Notion mediante GitHub Actions y Firebase Admin en `tools/notion-sync`.
 
 ## Comandos
 
@@ -96,6 +97,7 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - **`TaskDetail`:** título y notas se guardan con debounce de 800 ms y al desmontar/cerrar. `deletedRef` evita guardar tras eliminar.
 - **No cambies rutas de colecciones ni nombres de campos sin migración:** hay datos de usuarios reales en esas rutas.
 - **Nunca subas secretos, claves privadas ni tokens al repo.** Las claves de `src/lib/firebase.ts` son identificadores públicos de cliente (la seguridad real depende de las reglas de Firestore/Auth).
+- El sincronizador usa `users/{uid}/syncState` para guardar vínculos. Mantén el modo prueba por defecto y no ejecutes sincronizaciones reales durante las pruebas.
 
 ## Cloudflare Pages
 
@@ -109,3 +111,4 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 1. Nuevas operaciones de datos → método en `Repository` + tipos/mappers en `src/types/models.ts`.
 2. Textos visibles y comentarios nuevos en español; identificadores de código en inglés.
 3. Al terminar un cambio, ejecuta `npm run lint`, `npm test` y `npm run build`.
+4. Para cambios del sincronizador, ejecuta también `npm test` en `tools/notion-sync`.
