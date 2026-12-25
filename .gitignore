@@ -2,6 +2,7 @@
 node_modules/
 dist/
 coverage/
+tsconfig.tsbuildinfo
 
 # Variables de entorno locales
 .env
