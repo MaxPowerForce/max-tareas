@@ -43,6 +43,8 @@ import {
   type Task,
 } from '../types/models';
 import { dayKey, norm } from '../utils/utils';
+import { isInMyDay } from '../utils/taskMembership';
+import { readSection, saveSection } from '../utils/sectionStorage';
 import { TaskDetail } from './TaskDetail';
 
 interface HomePageProps {
@@ -75,10 +77,9 @@ function useWindowWidth(): number {
 }
 
 function filterFor(key: string, all: Task[]): Task[] {
-  const today = dayKey(new Date());
   switch (key) {
     case 'myday':
-      return all.filter((t) => !t.done && t.myDay === today);
+      return all.filter((t) => !t.done && isInMyDay(t));
     case 'important':
       return all.filter((t) => !t.done && t.important);
     case 'tasks':
@@ -102,7 +103,7 @@ export function HomePage({ user }: HomePageProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [options, setOptions] = useState<OptionItem[]>([]);
 
-  const [sel, setSel] = useState('myday');
+  const [sel, setSel] = useState(() => readSection(user.uid));
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -135,6 +136,11 @@ export function HomePage({ user }: HomePageProps) {
     after: boolean;
   } | null>(null);
   const [sidebarDropKey, setSidebarDropKey] = useState<string | null>(null);
+
+  // Recuerda la sección en este dispositivo para cada cuenta.
+  useEffect(() => {
+    saveSection(user.uid, sel);
+  }, [user.uid, sel]);
 
   // Suscripciones reactivas a Firestore
   useEffect(() => {
@@ -573,11 +579,10 @@ export function HomePage({ user }: HomePageProps) {
       </div>
     );
   } else {
-    const today = dayKey(new Date());
     body = (
       <div className="task-list">
         {visible.map((t) => {
-          const inMyDay = t.myDay === today;
+          const inMyDay = isInMyDay(t);
           const cat = findOption(options, t.categoryId);
           const place = findOption(options, t.placeId);
           const isOpen = inline && openId === t.id;
@@ -718,35 +723,33 @@ export function HomePage({ user }: HomePageProps) {
                 </>
               )}
 
-              <div className={`actions-col${compact ? ' compact' : ''}`}>
-                {!compact && (
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    title={inMyDay ? 'Quitar de Mi día' : 'Añadir a Mi día'}
-                    aria-label={
-                      inMyDay ? 'Quitar de Mi día' : 'Añadir a Mi día'
-                    }
-                    onClick={() =>
-                      repo
-                        .patchTask(t.id, {
-                          myDay: inMyDay ? null : dayKey(new Date()),
-                        })
-                        .catch(() => {})
-                    }
-                  >
-                    <Sun
-                      size={18}
-                      color={inMyDay ? 'var(--sun)' : 'currentColor'}
-                      fill={inMyDay ? 'var(--sun)' : 'none'}
-                    />
-                  </button>
-                )}
+              <div className="actions-col">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title={inMyDay ? 'Quitar de Mi día' : 'Añadir a Mi día'}
+                  aria-label={inMyDay ? 'Quitar de Mi día' : 'Añadir a Mi día'}
+                  aria-pressed={inMyDay}
+                  onClick={() =>
+                    repo
+                      .patchTask(t.id, {
+                        myDay: inMyDay ? null : dayKey(new Date()),
+                      })
+                      .catch(() => {})
+                  }
+                >
+                  <Sun
+                    size={18}
+                    color={inMyDay ? 'var(--sun)' : 'currentColor'}
+                    fill={inMyDay ? 'var(--sun)' : 'none'}
+                  />
+                </button>
                 <button
                   type="button"
                   className="icon-btn"
                   title="Importante"
                   aria-label="Importante"
+                  aria-pressed={t.important}
                   onClick={() =>
                     repo
                       .patchTask(t.id, { important: !t.important })
@@ -902,7 +905,7 @@ export function HomePage({ user }: HomePageProps) {
                 <div style={{ width: 160, paddingLeft: 4 }}>Lugar</div>
               </>
             )}
-            <div style={{ width: compact ? 40 : 76, flexShrink: 0 }} />
+            <div style={{ width: 76, flexShrink: 0 }} />
           </div>
 
           {body}

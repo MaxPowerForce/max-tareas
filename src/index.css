@@ -717,10 +717,6 @@ textarea {
   justify-content: flex-end;
 }
 
-.actions-col.compact {
-  width: 40px;
-}
-
 .option-chip {
   display: inline-block;
   max-width: 100%;

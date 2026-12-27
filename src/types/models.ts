@@ -20,7 +20,7 @@ export interface Task {
   done: boolean;
   important: boolean;
   dueDate: Date | null;
-  /** Día (formato yyyy-MM-dd) en que se añadió a "Mi día" */
+  /** Fecha en que se añadió a "Mi día"; null indica que no está marcada. */
   myDay: string | null;
   notes: string;
   steps: SubTask[];

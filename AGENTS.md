@@ -92,7 +92,8 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - **Escrituras sin `await` en UI (offline-first):** `addTask`, `addProject` y `addOption` son fire-and-forget; el resto devuelven promesas que la UI encadena con `.catch(() => {})`.
 - **`updateTask` elimina `order` y `createdAt`** antes de actualizar para no pisar reordenamientos ni la fecha de creación. Para cambios puntuales usa `patchTask(id, {...})`.
 - **Borrar proyecto u opción no borra tareas:** `deleteProject` y `deleteOption` limpian la referencia (`''`) en batch junto con el borrado del documento.
-- **"Mi día" es por fecha:** solo muestra tareas con `myDay === dayKey(new Date())`.
+- **"Mi día" conserva las marcas:** muestra tareas pendientes con `myDay` no vacío hasta que el usuario las quite. Se conserva la fecha original por compatibilidad.
+- **Navegación:** la sección seleccionada se guarda en el almacenamiento local del navegador por cuenta.
 - **`TaskDetail`:** título y notas se guardan con debounce de 800 ms y al desmontar/cerrar. `deletedRef` evita guardar tras eliminar.
 - **No cambies rutas de colecciones ni nombres de campos sin migración:** hay datos de usuarios reales en esas rutas.
 - **Nunca subas secretos, claves privadas ni tokens al repo.** Las claves de `src/lib/firebase.ts` son identificadores públicos de cliente (la seguridad real depende de las reglas de Firestore/Auth).

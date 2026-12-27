@@ -23,6 +23,7 @@ import {
   type Task,
 } from '../types/models';
 import { dayKey, fmtDate } from '../utils/utils';
+import { isInMyDay } from '../utils/taskMembership';
 
 interface TaskDetailProps {
   task: Task;
@@ -141,7 +142,7 @@ export function TaskDetail({
     onClose();
   };
 
-  const inMyDay = task.myDay === dayKey(new Date());
+  const inMyDay = isInMyDay(task);
   const projectName =
     projects.find((p) => p.id === task.projectId)?.name ?? 'ninguno';
   const cat = findOption(options, task.categoryId);
