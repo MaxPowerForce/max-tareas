@@ -60,7 +60,7 @@ Comparte el **mismo esquema de Firestore** que la versión Flutter (`users/{uid}
 
 El proceso de GitHub Actions en `tools/notion-sync` sincroniza la tabla de tareas de Notion con las tareas de un usuario de Firebase. La app web sigue funcionando sin configurar Notion. El vínculo y la última versión sincronizada se guardan en `users/{uid}/syncState`, igual que en `max-tareas-sync`.
 
-Se sincronizan título, completada, importante, Mi día, categoría, lugar y proyecto. Las notas, los pasos, el orden y la fecha de vencimiento permanecen en la app. Mi día se desmarca al cambiar de fecha. Si ambos lados editan el mismo campo entre pasadas, gana Notion. Borrar una tarea en la app la archiva en Notion. Archivar o borrar una página de Notion elimina definitivamente la tarea de Firestore.
+Se sincronizan título, completada, importante, Mi día, categoría, lugar y proyecto. Las notas, los pasos, el orden y la fecha de vencimiento permanecen en la app. Mi día conserva la marca hasta que se quite manualmente. Si ambos lados editan el mismo campo entre pasadas, gana Notion. Borrar una tarea en la app la archiva en Notion. Archivar o borrar una página de Notion elimina definitivamente la tarea de Firestore.
 
 ### Configuración
 

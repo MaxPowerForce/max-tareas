@@ -33,12 +33,12 @@ export function normFields(n) {
 }
 
 /** Tarea de la app -> forma comparable con la de Notion. */
-export function appNormalized(task, maps, today) {
+export function appNormalized(task, maps) {
   return {
     title: task.title,
     done: !!task.done,
     important: !!task.important,
-    myDay: task.myDay === today, // "en Mi día" = está marcada para HOY
+    myDay: !!task.myDay, // La marca se conserva hasta que se quite.
     category: maps.optionName.get(task.categoryId) || '',
     place: maps.optionName.get(task.placeId) || '',
     project: maps.projectName.get(task.projectId) || '',
@@ -176,7 +176,7 @@ export async function runSync({
     for (const f of FIELDS) if (!enabled.has(f)) m[f] = typeof n[f] === 'boolean' ? false : '';
     return m;
   };
-  const appN = (task) => mask(appNormalized(task, maps, today));
+  const appN = (task) => mask(appNormalized(task, maps));
 
   const stateByPage = new Map(state.map((s) => [s.pageId, s]));
   const stateByTask = new Map(state.map((s) => [s.taskId, s]));

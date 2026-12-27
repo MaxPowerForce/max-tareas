@@ -5,7 +5,7 @@
 //   title      -> "Título" (la columna principal)
 //   done       -> Casilla
 //   important  -> Casilla
-//   myDay      -> Casilla  (marcada = la tarea está en "Mi día" de HOY)
+//   myDay      -> Casilla  (marcada = la tarea está en "Mi día")
 //   category   -> Selección múltiple (o Selección)
 //   place      -> Selección múltiple (o Selección)
 //   project    -> Relación (con tu tabla de proyectos)

@@ -249,7 +249,7 @@ await test('mismo campo cambiado en los dos lados: gana Notion y se cuenta como 
   assert.equal(notion.pages[0].title, 'Título de Notion');
 });
 
-await test('tras medianoche: Mi día caduca en la app aunque renombres la tarea en Notion', async () => {
+await test('tras medianoche: Mi día se conserva al renombrar en Notion', async () => {
   const store = fakeStore({ tasks: [mkTask('t1', 'A', { myDay: YESTERDAY })] });
   const notion = fakeNotion([mkPage('p1', 'A renombrada', { myDay: true })]);
   // estado de ayer: tarea "en Mi día" y con el título antiguo en los dos lados
@@ -260,8 +260,8 @@ await test('tras medianoche: Mi día caduca en la app aunque renombres la tarea 
   });
   await run(notion, store);
   assert.equal(store.tasks[0].title, 'A renombrada'); // el cambio de Notion llega a la app
-  assert.equal(notion.pages[0].myDay, false); // y Mi día se desmarca en Notion
-  assert.equal(store.tasks[0].myDay, YESTERDAY); // la app no vuelve a poner Mi día
+  assert.equal(notion.pages[0].myDay, true);
+  assert.equal(store.tasks[0].myDay, YESTERDAY);
 });
 
 await test('si falla una escritura no se guarda el estado y se reintenta en la siguiente pasada', async () => {
@@ -351,14 +351,14 @@ await test('tarea nueva en la app -> se crea en Notion; nueva en Notion -> se cr
   assert.equal(notion.calls.length + store.calls.length, 0);
 });
 
-await test('Mi día: al cambiar de día se desmarca en Notion (igual que en la app)', async () => {
+await test('Mi día: al cambiar de fecha se conserva en ambos lados', async () => {
   const store = fakeStore({ tasks: [mkTask('t1', 'A', { myDay: YESTERDAY })] });
   const notion = fakeNotion([mkPage('p1', 'A', { myDay: true })]);
   // estado guardado ayer: ambas partes "en Mi día"
   store.state.push({ pageId: 'p1', taskId: 't1', base: normFields({ title: 'A', myDay: true }) });
   await run(notion, store);
-  assert.equal(notion.pages[0].myDay, false);
-  assert.equal(store.tasks[0].myDay, YESTERDAY); // la app no se toca
+  assert.equal(notion.pages[0].myDay, true);
+  assert.equal(store.tasks[0].myDay, YESTERDAY);
 });
 
 await test('Mi día: marcar la casilla en Notion pone la tarea en Mi día de hoy', async () => {
