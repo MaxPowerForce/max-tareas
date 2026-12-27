@@ -115,6 +115,7 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - Para comprobar el experimento ejecuta `npm run test:cloudflare` y `npm run build:worker`.
 - La vista previa de Pages de `experimento/cloudflare-d1` usa el modo Cloudflare y no debe conectarse a Firebase de producción. Pages no proporciona la API D1 del Worker.
 - Publica el Worker experimental por separado. Cloudflare Access debe estar habilitado y limitado al correo propietario antes de importar datos. No cambies la rama de producción ni actives dos sincronizadores.
+- El Worker de prueba y su D1 vacío ya existen en Cloudflare. El subdominio y el cron están desactivados hasta configurar Access y obtener autorización para activarlos. Consulta el estado en `cloudflare/README.md`.
 
 ## Convenciones para cambios
 

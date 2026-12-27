@@ -4,6 +4,14 @@ La rama mantiene Firebase como opción predeterminada. El modo Cloudflare usa un
 
 La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexión a Firebase. Para una prueba funcional remota se necesita el Worker independiente y su base D1. La aplicación de producción de Pages permanece en `main`.
 
+## Estado remoto
+
+Se ha subido `max-tareas-cloudflare-test` y se ha creado una base D1 de prueba en la jurisdicción de la UE con el esquema vacío. El subdominio público, las vistas previas del Worker y el cron permanecen desactivados. Access aún no está habilitado en la cuenta. No se han importado datos de Firebase ni configurado secretos de Notion.
+
+Antes de habilitar una ruta pública, configura Zero Trust Free y una política de Access limitada al correo propietario. Verifica el acceso autorizado y denegado. La revisión automática rechazó activar el subdominio y el cron antes de disponer de Access.
+
+El despliegue actual se hizo desde la compilación de esta rama. Para futuras publicaciones, revisa el identificador de D1 y las variables de Access del entorno de despliegue. Conserva los secretos en Cloudflare y revisa sus bindings antes de publicar.
+
 ## Probar la interfaz sin una cuenta
 
 Con Node 22.13 o posterior, ejecuta `npm install` y `npm run dev:cloudflare`. Abre la dirección local indicada. Este modo usa SQLite local con datos ficticios y simula la API del Worker. Los datos se guardan en `.cloudflare-local/`, excluido de Git.
