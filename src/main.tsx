@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import { lazy, Suspense } from 'react';
 
-const App = import.meta.env.MODE.startsWith('cloudflare') || import.meta.env.VITE_CLOUD_PREVIEW === 'true'
+const App = import.meta.env.VITE_USE_CLOUD === 'true'
   ? lazy(() => import('./CloudApp').then((m) => ({ default: m.CloudApp })))
   : lazy(() => import('./App').then((m) => ({ default: m.App })));
 

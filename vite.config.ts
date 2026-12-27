@@ -14,7 +14,7 @@ export default defineConfig(async ({ mode }) => {
     resolve: {
       alias: cloud ? [{ find: /^\.\.\/data\/repository$/, replacement: fileURLToPath(new URL('./src/data/cloudRepository.ts', import.meta.url)) }] : [],
     },
-    define: { 'import.meta.env.VITE_CLOUD_PREVIEW': JSON.stringify(pagesPreview ? 'true' : 'false') },
+    define: { 'import.meta.env.VITE_USE_CLOUD': JSON.stringify(cloud ? 'true' : 'false') },
     build: { outDir: cloud && !pagesPreview ? 'dist-cloudflare' : 'dist', sourcemap: false },
   };
 });
