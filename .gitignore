@@ -1,6 +1,9 @@
 # Dependencias y build
 node_modules/
 dist/
+dist-cloudflare/
+.cloudflare-local/
+.cloudflare/
 coverage/
 tsconfig.tsbuildinfo
 

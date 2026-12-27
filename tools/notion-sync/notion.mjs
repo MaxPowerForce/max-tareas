@@ -79,7 +79,7 @@ export function createNotionClient({
   props,
   fetchImpl = fetch,
   log = console.log,
-  writeDelayMs = 350, // Notion admite ~3 peticiones por segundo
+  writeDelayMs = 350, // Intervalo mínimo entre peticiones a Notion
 }) {
   let schema = null;
   let tasksSource = null; // id de la fuente de datos de las tareas
@@ -88,9 +88,26 @@ export function createNotionClient({
   const projectNames = new Map(); // id -> nombre
   const projectIdByKey = new Map(); // nombre normalizado -> id
   const parsedCache = new Map(); // id de página -> tarea normalizada
+  let gate = Promise.resolve();
+  let nextRequestAt = 0;
+  let retryUntil = 0;
+  const projectCreations = new Map();
+
+  // Espacia los inicios, permitiendo que las respuestas pendientes se solapen.
+  function waitForRequestSlot() {
+    const slot = gate.then(async () => {
+      while (Date.now() < Math.max(nextRequestAt, retryUntil)) {
+        await sleep(Math.max(nextRequestAt, retryUntil) - Date.now());
+      }
+      nextRequestAt = Date.now() + writeDelayMs;
+    });
+    gate = slot.catch(() => {});
+    return slot;
+  }
 
   async function api(method, path, body) {
     for (let attempt = 0; ; attempt++) {
+      await waitForRequestSlot();
       const res = await fetchImpl(API + path, {
         method,
         headers: {
@@ -103,7 +120,9 @@ export function createNotionClient({
       if (res.ok) return res.json();
       if ((res.status === 429 || res.status >= 500) && attempt < 5) {
         const retry = Number(res.headers.get('retry-after')) * 1000;
-        await sleep(retry > 0 ? retry : 1000 * 2 ** attempt);
+        const delay = retry > 0 ? retry : 1000 * 2 ** attempt;
+        if (res.status === 429) retryUntil = Math.max(retryUntil, Date.now() + delay);
+        await sleep(delay);
         continue;
       }
       // La respuesta puede contener datos de las tareas. Evitamos registrarlos.
@@ -237,14 +256,19 @@ export function createNotionClient({
   async function ensureProjectPage(name) {
     const k = keyOf(name);
     if (projectIdByKey.has(k)) return projectIdByKey.get(k);
-    const page = await api('POST', '/pages', {
-      parent: { type: 'data_source_id', data_source_id: projectsSource },
-      properties: { [projectTitleProp]: { title: [{ type: 'text', text: { content: name.slice(0, 2000) } }] } },
-    });
-    await sleep(writeDelayMs);
-    projectIdByKey.set(k, page.id);
-    projectNames.set(page.id, name);
-    return page.id;
+    if (!projectCreations.has(k)) {
+      const creation = (async () => {
+        const page = await api('POST', '/pages', {
+          parent: { type: 'data_source_id', data_source_id: projectsSource },
+          properties: { [projectTitleProp]: { title: [{ type: 'text', text: { content: name.slice(0, 2000) } }] } },
+        });
+        projectIdByKey.set(k, page.id);
+        projectNames.set(page.id, name);
+        return page.id;
+      })().finally(() => projectCreations.delete(k));
+      projectCreations.set(k, creation);
+    }
+    return projectCreations.get(k);
   }
 
   return {
@@ -257,8 +281,10 @@ export function createNotionClient({
 
     async listTasks() {
       if (!schema) await loadSchema();
-      if (schema.project) await loadProjects();
-      const pages = await queryAll(tasksSource);
+      const [pages] = await Promise.all([
+        queryAll(tasksSource),
+        schema.project ? loadProjects() : Promise.resolve(),
+      ]);
       parsedCache.clear();
       const out = pages.map((pg) => parseTaskPage(pg, props, schema, projectNames));
       for (const t of out) parsedCache.set(t.id, t);
@@ -271,7 +297,6 @@ export function createNotionClient({
       const properties = buildProperties(patch, parsedCache.get(pageId), props, schema, { projectId });
       if (!Object.keys(properties).length) return;
       await api('PATCH', `/pages/${pageId}`, { properties });
-      await sleep(writeDelayMs);
     },
 
     async createTask(fields) {
@@ -281,7 +306,6 @@ export function createNotionClient({
         parent: { type: 'data_source_id', data_source_id: tasksSource },
         properties,
       });
-      await sleep(writeDelayMs);
       return page.id;
     },
 
@@ -292,7 +316,6 @@ export function createNotionClient({
         if (!String(e.message).includes('-> 400')) throw e;
         await api('PATCH', `/pages/${pageId}`, { archived: true }); // versiones antiguas
       }
-      await sleep(writeDelayMs);
     },
   };
 }

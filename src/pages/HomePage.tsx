@@ -7,7 +7,6 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { signOut, type User } from 'firebase/auth';
 import {
   Check,
   CheckCircle2,
@@ -33,7 +32,6 @@ import { OptionChip } from '../components/OptionChip';
 import { OptionPickerDialog } from '../components/OptionDialogs';
 import { TextPromptDialog } from '../components/TextPromptDialog';
 import { Repository } from '../data/repository';
-import { auth } from '../lib/firebase';
 import {
   findOption,
   taskSortKey,
@@ -48,7 +46,8 @@ import { readSection, saveSection } from '../utils/sectionStorage';
 import { TaskDetail } from './TaskDetail';
 
 interface HomePageProps {
-  user: User;
+  user: { uid: string; email: string | null };
+  onSignOut: () => void;
 }
 
 interface FilterMenuState {
@@ -93,7 +92,7 @@ function filterFor(key: string, all: Task[]): Task[] {
   }
 }
 
-export function HomePage({ user }: HomePageProps) {
+export function HomePage({ user, onSignOut }: HomePageProps) {
   const repo = useMemo(() => new Repository(user.uid), [user.uid]);
   const windowWidth = useWindowWidth();
 
@@ -128,6 +127,12 @@ export function HomePage({ user }: HomePageProps) {
   const [renamingProject, setRenamingProject] = useState<Project | null>(null);
   const [deletingProject, setDeletingProject] = useState<Project | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
+
+  useEffect(() => {
+    const showSaveError = (event: Event) => setSnackbar((event as CustomEvent<string>).detail);
+    window.addEventListener('cloud-save-error', showSaveError);
+    return () => window.removeEventListener('cloud-save-error', showSaveError);
+  }, []);
 
   // Drag & drop
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -508,7 +513,7 @@ export function HomePage({ user }: HomePageProps) {
           className="icon-btn"
           title="Cerrar sesión"
           aria-label="Cerrar sesión"
-          onClick={() => signOut(auth).catch(() => {})}
+          onClick={onSignOut}
         >
           <LogOut size={18} />
         </button>

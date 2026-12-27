@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 
 import { auth } from './lib/firebase';
 import { HomePage } from './pages/HomePage';
@@ -30,5 +30,5 @@ export function App() {
   }
 
   // key por uid para reiniciar el estado al cambiar de usuario.
-  return <HomePage key={user.uid} user={user} />;
+  return <HomePage key={user.uid} user={user} onSignOut={() => { void signOut(auth).catch(() => {}); }} />;
 }

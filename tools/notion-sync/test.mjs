@@ -560,6 +560,33 @@ await test('archivar marca la página como archivada', async () => {
   assert.equal(srv.pages.get(id).archived, true);
 });
 
+await test('las creaciones simultáneas reutilizan el mismo proyecto', async () => {
+  const srv = fakeNotionServer();
+  const c = mkClient(srv);
+  await c.listTasks();
+  await Promise.all(['A', 'B', 'C'].map((title) => c.createTask({ title, project: 'Proyecto común' })));
+  const projects = [...srv.pages.values()].filter((p) => p.db === 'dbP');
+  assert.equal(projects.length, 1);
+  for (const page of srv.pages.values()) {
+    if (page.db === 'db1') assert.equal(page.properties['🌱Proyecto'].relation[0].id, projects[0].id);
+  }
+});
+
+await test('las peticiones simultáneas respetan el intervalo configurado', async () => {
+  const srv = fakeNotionServer();
+  const starts = [];
+  const c = createNotionClient({
+    token: 't', databaseId: 'db1', props: PROPS, log: silent, writeDelayMs: 20,
+    fetchImpl: async (url, opts) => {
+      starts.push(Date.now());
+      return srv.fetch(url, opts);
+    },
+  });
+  await c.listTasks();
+  assert.ok(starts.length > 3);
+  for (let i = 1; i < starts.length; i++) assert.ok(starts[i] - starts[i - 1] >= 15);
+});
+
 await test('error claro si falta una columna o tiene el tipo equivocado', async () => {
   const srv = fakeNotionServer();
   const c1 = createNotionClient({ token: 't', databaseId: 'db1', props: { ...PROPS, title: 'Nombre raro' }, fetchImpl: srv.fetch, log: silent, writeDelayMs: 0 });

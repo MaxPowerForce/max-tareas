@@ -107,6 +107,15 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - Rama de producción: `main`. Previews automáticos en todas las ramas.
 - Variables de entorno opcionales (`VITE_FIREBASE_*`) si se desea sobreescribir los valores por defecto de `src/lib/firebase.ts`.
 
+## Experimento con Cloudflare D1
+
+- La opción experimental está en `cloudflare/`, `cloudflare.config.ts` y `src/data/cloudRepository.ts`. Consulta `cloudflare/README.md`.
+- Firebase sigue siendo la opción predeterminada. El modo `cloudflare-worker` utiliza la API privada y D1.
+- No publiques datos reales ni actives Notion sin verificar Access y detener el sincronizador anterior. Mantén `NOTION_LIVE` desactivado durante las pruebas.
+- Para comprobar el experimento ejecuta `npm run test:cloudflare` y `npm run build:worker`.
+- La vista previa de Pages de `experimento/cloudflare-d1` usa el modo Cloudflare y no debe conectarse a Firebase de producción. Pages no proporciona la API D1 del Worker.
+- Publica el Worker experimental por separado. Cloudflare Access debe estar habilitado y limitado al correo propietario antes de importar datos. No cambies la rama de producción ni actives dos sincronizadores.
+
 ## Convenciones para cambios
 
 1. Nuevas operaciones de datos → método en `Repository` + tipos/mappers en `src/types/models.ts`.

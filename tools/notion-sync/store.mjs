@@ -21,26 +21,39 @@ export function createFirestoreStore({ serviceAccount, uid }) {
   let optionIdByKey = new Map(); // "kind|nombre" -> id
   let projectIdByKey = new Map(); // nombre -> id
   let optionCount = { category: 0, place: 0 };
+  const pendingOptions = new Map();
+  const pendingProjects = new Map();
 
   async function ensureOption(kind, name) {
     const k = `${kind}|${keyOf(name)}`;
     if (optionIdByKey.has(k)) return optionIdByKey.get(k);
-    const ref = await col('options').add({
-      kind,
-      name: name.trim(),
-      color: PALETTE[optionCount[kind]++ % PALETTE.length],
-      createdAt: Timestamp.now(),
-    });
-    optionIdByKey.set(k, ref.id);
-    return ref.id;
+    if (!pendingOptions.has(k)) {
+      const creation = col('options').add({
+        kind,
+        name: name.trim(),
+        color: PALETTE[optionCount[kind]++ % PALETTE.length],
+        createdAt: Timestamp.now(),
+      }).then((ref) => {
+        optionIdByKey.set(k, ref.id);
+        return ref.id;
+      }).finally(() => pendingOptions.delete(k));
+      pendingOptions.set(k, creation);
+    }
+    return pendingOptions.get(k);
   }
 
   async function ensureProject(name) {
     const k = keyOf(name);
     if (projectIdByKey.has(k)) return projectIdByKey.get(k);
-    const ref = await col('projects').add({ name: name.trim(), createdAt: Timestamp.now() });
-    projectIdByKey.set(k, ref.id);
-    return ref.id;
+    if (!pendingProjects.has(k)) {
+      const creation = col('projects').add({ name: name.trim(), createdAt: Timestamp.now() })
+        .then((ref) => {
+          projectIdByKey.set(k, ref.id);
+          return ref.id;
+        }).finally(() => pendingProjects.delete(k));
+      pendingProjects.set(k, creation);
+    }
+    return pendingProjects.get(k);
   }
 
   return {

@@ -1,0 +1,44 @@
+import { authenticate } from './auth.mjs';
+import { handleApi } from './api.mjs';
+import { createD1Store } from './sync-store.mjs';
+import { createNotionClient } from '../tools/notion-sync/notion.mjs';
+import { runSync } from '../tools/notion-sync/core.mjs';
+import { PROPS } from '../tools/notion-sync/config.mjs';
+
+export default {
+  async fetch(request, env) {
+    const email = await authenticate(request, env);
+    if (!email) return Response.json({ error: 'Acceso denegado.' }, { status: 403 });
+    if (new URL(request.url).pathname.startsWith('/api/')) {
+      try { return await handleApi(request, env.DB, email); }
+      catch { return Response.json({ error: 'No se pudo completar la operación.' }, { status: 500 }); }
+    }
+    return env.ASSETS.fetch(request);
+  },
+  async scheduled(_event, env) {
+    if (!env.NOTION_TOKEN || !env.NOTION_DATABASE_ID) return;
+    const owner = crypto.randomUUID();
+    const now = Date.now();
+    const lock = await env.DB.prepare(
+      'INSERT INTO sync_lock (id, owner, expires) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET owner = excluded.owner, expires = excluded.expires WHERE sync_lock.expires < ?',
+    ).bind(owner, now + 16 * 60 * 1000, now).run();
+    if (!lock.meta.changes) return;
+    try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: env.TZ_NAME || 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    const part = (type) => parts.find((p) => p.type === type).value;
+    const today = `${part('year')}-${part('month')}-${part('day')}`;
+    const notion = createNotionClient({
+      token: env.NOTION_TOKEN, databaseId: env.NOTION_DATABASE_ID,
+      dataSourceId: env.NOTION_DATA_SOURCE_ID || undefined, props: PROPS,
+    });
+    const result = await runSync({
+      notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true',
+    });
+      if (result.failures) throw new Error('La sincronización terminó con errores.');
+    } finally {
+      await env.DB.prepare('DELETE FROM sync_lock WHERE id = 1 AND owner = ?').bind(owner).run();
+    }
+  },
+};

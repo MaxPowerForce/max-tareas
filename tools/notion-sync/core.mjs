@@ -165,8 +165,7 @@ export async function runSync({
   maxCreates = 25,
   allowBulk = false,
 }) {
-  const pages = await notion.listTasks();
-  const data = await store.loadAll();
+  const [pages, data] = await Promise.all([notion.listTasks(), store.loadAll()]);
   const { tasks, state, maps } = data;
 
   // Solo se comparan los datos cuyas columnas existen en Notion
@@ -329,45 +328,57 @@ export async function runSync({
     }
   };
 
-  for (const m of ops.merges) {
+  // Limita el trabajo simultáneo para solapar esperas de red sin saturar los servicios.
+  const runConcurrent = async (items, fn) => {
+    let index = 0;
+    const worker = async () => {
+      while (index < items.length) {
+        const item = items[index++];
+        await fn(item);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker));
+  };
+
+  await runConcurrent(ops.merges, async (m) => {
     await attempt('sincronizar tarea', async () => {
       if (Object.keys(m.toApp).length) await store.updateTask(m.task.id, m.toApp, today);
       if (Object.keys(m.toNotion).length) await notion.updateTask(m.page.id, m.toNotion);
       // El estado solo se guarda si todo salió bien: si algo falla, se reintenta.
       await store.setState(m.page.id, m.task.id, m.base);
     });
-  }
-  for (const page of ops.createInApp) {
+  });
+  await runConcurrent(ops.createInApp, async (page) => {
     await attempt('crear en app', async () => {
       const id = await store.addTask(page, today);
       await store.setState(page.id, id, normFields(page));
     });
-  }
-  for (const task of ops.createInNotion) {
+  });
+  await runConcurrent(ops.createInNotion, async (task) => {
     await attempt('crear en Notion', async () => {
       const n = appN(task);
       const pageId = await notion.createTask(n);
       await store.setState(pageId, task.id, normFields(n));
     });
-  }
-  for (const taskId of ops.deleteInApp) {
+  });
+  await runConcurrent(ops.deleteInApp, async (taskId) => {
     await attempt('borrar en app', async () => {
       await store.deleteTask(taskId);
       await store.deleteState(stateByTask.get(taskId).pageId);
     });
-  }
-  for (const pageId of ops.archiveInNotion) {
+  });
+  await runConcurrent(ops.archiveInNotion, async (pageId) => {
     await attempt('archivar en Notion', async () => {
       await notion.archive(pageId);
       await store.deleteState(pageId);
     });
-  }
-  for (const [pageId, taskId, base] of ops.stateSet) {
+  });
+  await runConcurrent(ops.stateSet, async ([pageId, taskId, base]) => {
     await attempt('guardar estado', () => store.setState(pageId, taskId, base));
-  }
-  for (const pageId of ops.stateDelete) {
+  });
+  await runConcurrent(ops.stateDelete, async (pageId) => {
     await attempt('limpiar estado', () => store.deleteState(pageId));
-  }
+  });
 
   log(
     failures
