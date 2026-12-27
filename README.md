@@ -55,3 +55,19 @@ public/
 
 ## Compatibilidad de datos
 Comparte el **mismo esquema de Firestore** que la versión Flutter (`users/{uid}/tasks`, `users/{uid}/projects`, `users/{uid}/options`), sin migración de datos.
+
+## Sincronización con Notion
+
+El proceso de GitHub Actions en `tools/notion-sync` sincroniza la tabla de tareas de Notion con las tareas de un usuario de Firebase. La app web sigue funcionando sin configurar Notion. El vínculo y la última versión sincronizada se guardan en `users/{uid}/syncState`, igual que en `max-tareas-sync`.
+
+Se sincronizan título, completada, importante, Mi día, categoría, lugar y proyecto. Las notas, los pasos, el orden y la fecha de vencimiento permanecen en la app. Mi día se desmarca al cambiar de fecha. Si ambos lados editan el mismo campo entre pasadas, gana Notion. Borrar una tarea en la app la archiva en Notion. Archivar o borrar una página de Notion elimina definitivamente la tarea de Firestore.
+
+### Configuración
+
+1. Crea una integración interna en Notion con permisos de lectura, actualización e inserción. Comparte con ella las tablas de tareas y proyectos. Los nombres de las columnas se configuran en `tools/notion-sync/config.mjs`.
+2. En **Settings → Secrets and variables → Actions** de este repositorio, crea los secretos `NOTION_TOKEN`, `NOTION_DATABASE_ID`, `FIREBASE_SERVICE_ACCOUNT` (JSON completo de una cuenta de servicio del proyecto Firebase) y `FIREBASE_UID` (UID del usuario). Si la tabla tiene varias fuentes y no se puede elegir automáticamente, añade `NOTION_DATA_SOURCE_ID`. Nunca guardes claves en el código.
+3. Si ya usabas el repositorio de sincronización, utiliza la misma tabla, proyecto Firebase y UID para conservar los vínculos. Desactiva su workflow antes de activar este para evitar ejecuciones simultáneas. Los secretos de GitHub no se trasladan entre repositorios.
+4. Una vez disponible el workflow en la rama predeterminada, ejecuta **Actions → Sincronizar Notion → Run workflow → prueba**. Revisa los recuentos antes de ejecutar **aplicar**. El modo prueba no escribe datos. Hay un límite de 25 creaciones y 10 borrados o archivados por pasada. La opción de lote manual permite superarlo tras revisar el plan.
+5. Para aplicar cambios automáticamente cada cinco minutos, crea la variable de repositorio `SYNC_LIVE` con valor `true`. Sin ella, las ejecuciones programadas solo prueban. Puedes pausar las escrituras quitando la variable. GitHub puede retrasar o desactivar las ejecuciones programadas.
+
+Para comprobar la lógica sin credenciales, ejecuta `npm test` dentro de `tools/notion-sync`. Para ejecutar una pasada local se necesitan las variables de entorno indicadas en el workflow y las dependencias de esa carpeta. Por defecto, una ejecución local usa modo prueba.
