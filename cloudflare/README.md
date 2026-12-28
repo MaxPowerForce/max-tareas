@@ -6,11 +6,11 @@ La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexi�
 
 ## Estado remoto
 
-Se ha subido `max-tareas-cloudflare-test` y se ha creado una base D1 de prueba en la jurisdicción de la UE con el esquema vacío. El subdominio público, las vistas previas del Worker y el cron permanecen desactivados. Access aún no está habilitado en la cuenta. No se han importado datos de Firebase ni configurado secretos de Notion.
+Se ha desplegado [la prueba privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 vacía en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. Las vistas previas y el cron están desactivados.
 
-Antes de habilitar una ruta pública, configura Zero Trust Free y una política de Access limitada al correo propietario. Verifica el acceso autorizado y denegado. La revisión automática rechazó activar el subdominio y el cron antes de disponer de Access.
+Se verificó que la página y las rutas de datos redirigen al inicio de sesión sin una sesión válida. Falta comprobar el inicio de sesión con el correo autorizado. No se han importado datos de Firebase ni configurado secretos de Notion. La producción sigue en Firebase.
 
-El despliegue actual se hizo desde la compilación de esta rama. Para futuras publicaciones, revisa el identificador de D1 y las variables de Access del entorno de despliegue. Conserva los secretos en Cloudflare y revisa sus bindings antes de publicar.
+Antes de volver a publicar, configura las variables de Access y el identificador de D1 del entorno de prueba. Verifica los enlaces de recursos del Worker y la política de Access después de cada publicación. Mantén el correo propietario fuera del repositorio y guárdalo como secreto en Cloudflare. El Worker deniega el acceso si faltan los valores de Access.
 
 ## Probar la interfaz sin una cuenta
 
@@ -29,10 +29,10 @@ Las pruebas automáticas se ejecutan con `npm run test:cloudflare`. Incluyen val
 1. Crea una base D1 exclusiva para pruebas. Define su identificador en `CLOUDFLARE_D1_ID`. El valor de ceros del repositorio sirve para desarrollo local.
 2. Configura Cloudflare Access para el Worker `max-tareas-cloudflare-test`, con una política que permita únicamente tu correo. Protege producción y vistas previas. Configura `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` y `ACCESS_EMAIL` en el entorno de compilación y despliegue. Si faltan, el Worker deniega el acceso.
 3. Inicializa la base de pruebas con `schema.sql`. Comprueba con una sesión autorizada y otra sin autorizar antes de importar datos personales. No publiques el Worker sin revisar su política de Access.
-4. Notion permanece desactivado sin sus secretos. Configura `NOTION_TOKEN`, `NOTION_DATABASE_ID` y, si hace falta, `NOTION_DATA_SOURCE_ID` como secretos del Worker. El modo predeterminado es prueba. `NOTION_LIVE=true` habilita escrituras. La programación inicial es cada cinco minutos.
+4. Notion permanece desactivado sin sus secretos. Configura `NOTION_TOKEN`, `NOTION_DATABASE_ID` y, si hace falta, `NOTION_DATA_SOURCE_ID` como secretos del Worker. El modo predeterminado es prueba. `NOTION_LIVE=true` habilita escrituras. El cron está desactivado por defecto. Tras revisar la migración, define `ENABLE_NOTION_CRON=true` al desplegar para programarlo cada cinco minutos.
 5. Antes de activar escrituras de Notion, detén el workflow anterior para evitar dos sincronizadores sobre la misma tabla. Revisa los recuentos en modo prueba y conserva una copia de seguridad.
 
-Cloudflare Access requiere una organización Zero Trust. Si no está habilitada, completa su alta en el panel y elige el plan gratuito. La aplicación rechaza el acceso mientras falten los valores de Access. No cargues datos personales hasta verificar la política.
+Cloudflare Access requiere una organización Zero Trust. La organización de prueba ya está creada. La aplicación rechaza el acceso mientras falten los valores de Access. No cargues datos personales hasta verificar la política.
 
 La sincronización actual lee las tablas completas. Hay que medir CPU y consumo de D1 en Cloudflare antes de reducir el intervalo. El plan gratuito de Workers tiene un límite de CPU de 10 ms por ejecución. La prueba local no demuestra que la sincronización completa quepa en esa cuota.
 

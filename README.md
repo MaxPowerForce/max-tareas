@@ -60,7 +60,7 @@ Comparte el **mismo esquema de Firestore** que la versión Flutter (`users/{uid}
 
 La rama `experimento/cloudflare-d1` contiene una [prueba con Cloudflare Workers y D1](cloudflare/README.md). Ejecuta `npm run dev:cloudflare` para probar la interfaz con datos ficticios. La versión de producción sigue usando Firebase.
 
-El Worker exige Cloudflare Access y mantiene Notion en modo prueba hasta su configuración. La versión experimental requiere conexión. Consulta la guía para configurar el acceso privado y revisar la migración.
+El [Worker de prueba](https://max-tareas-cloudflare-test.mariomax55.workers.dev) está protegido por Cloudflare Access para el correo propietario. Su base D1 está vacía y la sincronización de Notion permanece desactivada. La versión experimental requiere conexión. Consulta la guía para configurar el acceso privado y revisar la migración.
 
 El proceso de GitHub Actions en `tools/notion-sync` sincroniza la tabla de tareas de Notion con las tareas de un usuario de Firebase. La app web sigue funcionando sin configurar Notion. El vínculo y la última versión sincronizada se guardan en `users/{uid}/syncState`, igual que en `max-tareas-sync`.
 

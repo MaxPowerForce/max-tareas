@@ -17,6 +17,8 @@ export default defineConfig({
       ACCESS_AUD: bindings.text(process.env.ACCESS_AUD || ''),
       ACCESS_EMAIL: bindings.text(process.env.ACCESS_EMAIL || ''),
     },
-    triggers: [triggers.scheduled({ schedule: '*/5 * * * *' })],
+    triggers: process.env.ENABLE_NOTION_CRON === 'true'
+    ? [triggers.scheduled({ schedule: '*/5 * * * *' })]
+    : [],
   },
 });
