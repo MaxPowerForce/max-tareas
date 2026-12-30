@@ -62,6 +62,8 @@ La rama `experimento/cloudflare-d1` contiene una [prueba con Cloudflare Workers 
 
 La [aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) está protegida por Cloudflare Access y utiliza D1. La sincronización con Notion se ejecuta cada diez minutos desde Cloudflare. La interfaz comprueba cambios cada minuto mientras está visible y al recuperar el foco. El workflow anterior de GitHub está desactivado. Pages sigue usando Firebase y sus cambios ya no se sincronizan con Notion. Usa la aplicación privada para editar las tareas. La versión de Cloudflare requiere conexión. Consulta la guía para revisar el estado y la recuperación.
 
+El sincronizador consulta principalmente las páginas editadas, con dos minutos de solapamiento. Hace una revisión completa cada 24 horas y después de fallos o cambios de configuración. Los archivos de Notion pueden tardar hasta esa revisión en reflejarse en la app.
+
 El proceso de GitHub Actions en `tools/notion-sync` sincroniza la tabla de tareas de Notion con las tareas de un usuario de Firebase. La app web sigue funcionando sin configurar Notion. El vínculo y la última versión sincronizada se guardan en `users/{uid}/syncState`, igual que en `max-tareas-sync`.
 
 Se sincronizan título, completada, importante, Mi día, categoría, lugar y proyecto. Las notas, los pasos, el orden y la fecha de vencimiento permanecen en la app. Mi día conserva la marca hasta que se quite manualmente. Si ambos lados editan el mismo campo entre pasadas, gana Notion. Borrar una tarea en la app la archiva en Notion. Archivar o borrar una página de Notion elimina definitivamente la tarea de Firestore.
