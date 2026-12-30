@@ -2,7 +2,7 @@ import { authenticate } from './auth.mjs';
 import { handleApi } from './api.mjs';
 import { createD1Store } from './sync-store.mjs';
 import { createNotionClient } from '../tools/notion-sync/notion.mjs';
-import { runSync } from '../tools/notion-sync/core.mjs';
+import { runScheduledSync } from './incremental-sync.mjs';
 import { PROPS } from '../tools/notion-sync/config.mjs';
 import { checkNotion } from './notion-check.mjs';
 
@@ -52,10 +52,12 @@ export default {
       token: env.NOTION_TOKEN, databaseId: env.NOTION_DATABASE_ID,
       dataSourceId: env.NOTION_DATA_SOURCE_ID || undefined, props: PROPS,
     });
-    const result = await runSync({
-      notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true', log: () => {},
+    const result = await runScheduledSync({
+      db: env.DB, notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true',
+      sourceId: `${env.NOTION_DATABASE_ID}:${env.NOTION_DATA_SOURCE_ID || ''}`, started: now,
     });
       const summary = {
+        mode: result.mode,
         unchanged: result.ops.unchanged, merges: result.ops.merges.length,
         createInApp: result.ops.createInApp.length, createInNotion: result.ops.createInNotion.length,
         deleteInApp: result.ops.deleteInApp.length, archiveInNotion: result.ops.archiveInNotion.length,

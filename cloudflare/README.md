@@ -16,6 +16,8 @@ Antes de volver a publicar, configura las variables de Access y el identificador
 
 La interfaz consulta la versión de los datos cada minuto mientras está visible y al recuperar el foco. Si no hay cambios, la API responde 304 sin leer todas las tareas. Los disparadores de `snapshot-version.sql` actualizan la versión al cambiar tareas, proyectos u opciones, incluidos los cambios procedentes de Notion. Los vínculos de sincronización no cambian la versión.
 
+El sincronizador consulta las páginas editadas desde la última pasada correcta, con un solapamiento de dos minutos. Los cambios locales se contrastan con sus páginas de Notion. Cada 24 horas se revisan todas las tareas, incluidos los archivos y borrados que no aparecen en la consulta incremental. También se hace una revisión completa tras un fallo, un cambio de proyectos o de configuración y cuando hay muchas ediciones locales. El estado se guarda en `sync_checkpoint`. Aplica el esquema de esa tabla antes de desplegar esta versión.
+
 ## Probar la interfaz sin una cuenta
 
 Con Node 22.13 o posterior, ejecuta `npm install` y `npm run dev:cloudflare`. Abre la dirección local indicada. Este modo usa SQLite local con datos ficticios y simula la API del Worker. Los datos se guardan en `.cloudflare-local/`, excluido de Git.

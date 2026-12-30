@@ -164,8 +164,40 @@ export async function runSync({
   maxDeletes = 10,
   maxCreates = 25,
   allowBulk = false,
+  since = null, // Solo para pasadas incrementales con un punto de control válido.
 }) {
-  const [pages, data] = await Promise.all([notion.listTasks(), store.loadAll()]);
+  let pages, data, fullScan = !since;
+  if (since) {
+    const changed = await notion.listChangedTasks(since);
+    data = await store.loadAll();
+    const byId = new Map(changed.map((p) => [p.id, p]));
+    const tasksById = new Map(data.tasks.map((t) => [t.id, t]));
+    const needsPage = [];
+    for (const s of data.state) {
+      if (byId.has(s.pageId)) continue;
+      const task = tasksById.get(s.taskId);
+      // Si la app cambió o borró la tarea, consulta la página real antes de decidir.
+      if (!task || !s.base || !sameBase(appNormalized(task, data.maps), s.base)) {
+        needsPage.push(s.pageId);
+      } else {
+        // La base representa una página sin cambios desde la última pasada.
+        byId.set(s.pageId, { id: s.pageId, ...s.base });
+      }
+    }
+    // Una edición masiva se resuelve con una consulta completa paginada.
+    if (needsPage.length > 15) {
+      pages = await notion.listTasks();
+      fullScan = true;
+    } else {
+      for (const pageId of needsPage) {
+        const page = await notion.getTask(pageId);
+        if (page) byId.set(page.id, page);
+      }
+      pages = [...byId.values()];
+    }
+  } else {
+    [pages, data] = await Promise.all([notion.listTasks(), store.loadAll()]);
+  }
   const { tasks, state, maps } = data;
 
   // Solo se comparan los datos cuyas columnas existen en Notion
@@ -314,7 +346,7 @@ export async function runSync({
 
   if (!live) {
     log('MODO PRUEBA: no se ha cambiado nada.');
-    return { applied: false, ops, pulls, pushes };
+    return { applied: false, ops, pulls, pushes, fullScan };
   }
 
   // 5) Aplicar
@@ -385,5 +417,5 @@ export async function runSync({
       ? `Terminado con ${failures} error(es); se reintentarán en la próxima pasada.`
       : 'Terminado sin errores.',
   );
-  return { applied: true, ops, pulls, pushes, failures };
+  return { applied: true, ops, pulls, pushes, failures, fullScan };
 }

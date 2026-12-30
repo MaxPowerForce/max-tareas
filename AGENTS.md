@@ -118,6 +118,7 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - El Worker privado y D1 están en Cloudflare. Access permite únicamente el correo propietario. Las vistas previas están desactivadas. Verifica Access después de publicar. Consulta el estado en `cloudflare/README.md`.
 - El cron de Cloudflare está activo cada diez minutos y el workflow anterior está desactivado. Conserva los secretos y el cron al desplegar. `ENABLE_NOTION_CRON=true` configura el cron desde el proyecto. Nunca actives ambos sincronizadores.
 - La interfaz comprueba cambios cada 60 segundos mientras está visible y al recuperar el foco. D1 mantiene la versión de los datos visibles mediante los disparadores de `cloudflare/snapshot-version.sql`. Aplica esa migración antes de publicar la API.
+- Notion se consulta incrementalmente con dos minutos de solapamiento. `sync_checkpoint` guarda la última pasada correcta. Se realiza una revisión completa cada 24 horas y tras fallos o cambios de proyectos y configuración. Los archivos de Notion pueden tardar hasta la revisión completa en reflejarse en la app.
 - La última ejecución se registra en `sync_runs`. La aplicación de Pages en `main` sigue usando Firebase. Usa la URL privada del Worker para editar los datos actuales.
 
 ## Convenciones para cambios

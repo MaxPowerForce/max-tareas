@@ -16,3 +16,11 @@ CREATE TABLE IF NOT EXISTS sync_runs (
   status TEXT NOT NULL,
   summary TEXT CHECK (summary IS NULL OR json_valid(summary))
 );
+CREATE TABLE IF NOT EXISTS sync_checkpoint (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  source_id TEXT NOT NULL,
+  last_success_ms INTEGER NOT NULL,
+  last_full_ms INTEGER NOT NULL,
+  context_signature TEXT NOT NULL,
+  running INTEGER NOT NULL CHECK (running IN (0, 1))
+);

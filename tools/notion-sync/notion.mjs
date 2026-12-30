@@ -91,6 +91,7 @@ export function createNotionClient({
   let gate = Promise.resolve();
   let nextRequestAt = 0;
   let retryUntil = 0;
+  let contextReady = false;
   const projectCreations = new Map();
 
   // Espacia los inicios, permitiendo que las respuestas pendientes se solapen.
@@ -130,12 +131,13 @@ export function createNotionClient({
     }
   }
 
-  async function queryAll(sourceId) {
+  async function queryAll(sourceId, filter) {
     const out = [];
     let cursor;
     do {
       const res = await api('POST', `/data_sources/${sourceId}/query`, {
         page_size: 100,
+        ...(filter ? { filter } : {}),
         ...(cursor ? { start_cursor: cursor } : {}),
       });
       for (const page of res.results) {
@@ -253,6 +255,22 @@ export function createNotionClient({
     }
   }
 
+  async function loadTaskContext() {
+    if (!schema) await loadSchema();
+    if (schema.project) await loadProjects();
+  }
+
+  async function prepareTasks() {
+    if (!contextReady) await loadTaskContext();
+    contextReady = false;
+  }
+
+  function rememberPage(page) {
+    const task = parseTaskPage(page, props, schema, projectNames);
+    parsedCache.set(task.id, task);
+    return task;
+  }
+
   async function ensureProjectPage(name) {
     const k = keyOf(name);
     if (projectIdByKey.has(k)) return projectIdByKey.get(k);
@@ -272,6 +290,13 @@ export function createNotionClient({
   }
 
   return {
+    async prepareSync() {
+      await loadTaskContext();
+      contextReady = true;
+      // Los cambios de nombre en proyectos no siempre editan las páginas de tareas.
+      return JSON.stringify([tasksSource, projectsSource, props, schema,
+        [...projectNames.entries()].sort(([a], [b]) => a.localeCompare(b))]);
+    },
     /** Datos que se sincronizan de verdad (según las columnas que existen). */
     get enabled() {
       const s = new Set(['title', 'done']);
@@ -280,15 +305,29 @@ export function createNotionClient({
     },
 
     async listTasks() {
-      if (!schema) await loadSchema();
-      const [pages] = await Promise.all([
-        queryAll(tasksSource),
-        schema.project ? loadProjects() : Promise.resolve(),
-      ]);
+      await prepareTasks();
+      const pages = await queryAll(tasksSource);
       parsedCache.clear();
       const out = pages.map((pg) => parseTaskPage(pg, props, schema, projectNames));
       for (const t of out) parsedCache.set(t.id, t);
       return out;
+    },
+
+    async listChangedTasks(since) {
+      await prepareTasks();
+      parsedCache.clear();
+      const pages = await queryAll(tasksSource, {
+        timestamp: 'last_edited_time', last_edited_time: { on_or_after: since },
+      });
+      return pages.map(rememberPage);
+    },
+
+    async getTask(pageId) {
+      // Solo un estado explícito de archivo confirma el borrado. Un 404 puede indicar falta de permisos.
+      const page = await api('GET', `/pages/${pageId}`);
+      if (page.object !== 'page') throw new Error('Respuesta de página incorrecta.');
+      if (page.archived || page.in_trash) return null;
+      return rememberPage(page);
     },
 
     async updateTask(pageId, patch) {
