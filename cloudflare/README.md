@@ -1,14 +1,14 @@
 # Prueba de Cloudflare
 
-La rama mantiene Firebase como opción predeterminada. El modo Cloudflare usa una API de Worker y una base D1. No contiene datos reales ni activa Notion automáticamente.
+La rama mantiene Firebase como opción predeterminada. El modo Cloudflare usa una API de Worker y una base D1. La prueba remota contiene una copia de datos reales y mantiene Notion desactivado automáticamente.
 
 La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexión a Firebase. Para una prueba funcional remota se necesita el Worker independiente y su base D1. La aplicación de producción de Pages permanece en `main`.
 
 ## Estado remoto
 
-Se ha desplegado [la prueba privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 vacía en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. Las vistas previas y el cron están desactivados.
+Se ha desplegado [la prueba privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. El propietario confirmó el inicio de sesión. Las vistas previas y el cron están desactivados.
 
-Se verificó que la página y las rutas de datos redirigen al inicio de sesión sin una sesión válida. Falta comprobar el inicio de sesión con el correo autorizado. No se han importado datos de Firebase ni configurado secretos de Notion. La producción sigue en Firebase.
+Se verificó que la página y las rutas de datos redirigen al inicio de sesión sin una sesión válida. Se probó crear, editar, recargar y borrar una tarea ficticia. Se copiaron 246 tareas, 5 proyectos, 28 opciones y 246 vínculos de sincronización desde Firebase. Los recuentos y las referencias coinciden. La producción sigue en Firebase y no se han configurado secretos de Notion en el Worker.
 
 Antes de volver a publicar, configura las variables de Access y el identificador de D1 del entorno de prueba. Verifica los enlaces de recursos del Worker y la política de Access después de cada publicación. Mantén el correo propietario fuera del repositorio y guárdalo como secreto en Cloudflare. El Worker deniega el acceso si faltan los valores de Access.
 
@@ -42,6 +42,12 @@ La sincronización actual lee las tablas completas. Hay que medir CPU y consumo 
 
 Con `node cloudflare/prepare-import.mjs RUTA_AL_JSON` se genera un archivo SQL local. Revísalo y aplícalo únicamente a una base de pruebas vacía. Las inserciones fallan si ya existe un identificador. No se realiza ninguna importación remota automáticamente.
 
+## Comparación de Notion
+
+El workflow `cloudflare-notion-dry-run.yml` usa los secretos existentes de GitHub para leer Notion y Firebase. Compara los datos con el adaptador D1 sobre SQLite en memoria, sin escribir en Notion ni Firebase. Se ejecuta al cambiar el script o el workflow en la rama experimental.
+
+La primera ejecución encontró 246 tareas sin cambios, sin creaciones, borrados ni conflictos. La comparación tardó 3,35 segundos en GitHub. Este tiempo no mide el rendimiento del Worker ni de D1 remota. Para ello falta configurar los secretos de Notion en Cloudflare y ejecutar una prueba de solo lectura allí.
+
 ## Alcance de la prueba
 
-La interfaz Cloudflare requiere conexión. No incorpora aún la caché y la cola de escritura sin conexión de Firestore. Antes de sustituir la versión actual hay que decidir cómo conservar ese comportamiento, verificar Access en remoto y medir el consumo real. Firebase y el workflow existente siguen disponibles.
+La interfaz Cloudflare requiere conexión. No incorpora aún la caché y la cola de escritura sin conexión de Firestore. Antes de sustituir la versión actual hay que decidir cómo conservar ese comportamiento, verificar Access en remoto y medir el consumo real. Firebase y el workflow existente siguen disponibles.\n
