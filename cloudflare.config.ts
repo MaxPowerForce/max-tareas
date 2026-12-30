@@ -18,7 +18,7 @@ export default defineConfig({
       ACCESS_EMAIL: bindings.text(process.env.ACCESS_EMAIL || ''),
     },
     triggers: process.env.ENABLE_NOTION_CRON === 'true'
-    ? [triggers.scheduled({ schedule: '*/5 * * * *' })]
+    ? [triggers.scheduled({ schedule: '*/10 * * * *' })]
     : [],
   },
 });

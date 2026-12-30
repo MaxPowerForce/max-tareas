@@ -13,6 +13,32 @@ const request = (path, method = 'GET', body, origin = 'http://localhost') => new
   ...(body ? { body: JSON.stringify(body) } : {}),
 });
 
+test('la versión evita lecturas completas y cambia solo con datos visibles', async () => {
+  const db = createLocalDb(':memory:');
+  try {
+    const snapshot = (etag) => handleApi(new Request('http://localhost/api/snapshot', {
+      headers: etag ? { 'If-None-Match': etag } : {},
+    }), db, 'test@example.com');
+    const initial = await snapshot();
+    const tag = initial.headers.get('ETag');
+    assert.ok(tag);
+    assert.equal((await snapshot(tag)).status, 304);
+    const store = createD1Store(db);
+    await store.setState('page-test', 'task-test', {});
+    assert.equal((await snapshot(tag)).status, 304);
+    const id = await store.addTask({ title: 'Prueba', done: false }, '2026-12-27');
+    const changed = await snapshot(tag);
+    assert.equal(changed.status, 200);
+    const next = changed.headers.get('ETag');
+    assert.notEqual(next, tag);
+    await store.updateTask(id, { done: true }, '2026-12-27');
+    const updated = await snapshot(next);
+    assert.equal(updated.status, 200);
+    await store.deleteTask(id);
+    assert.equal((await snapshot(updated.headers.get('ETag'))).status, 200);
+  } finally { db.close(); }
+});
+
 test('API privada: creación, edición, validación y borrado de referencias', async () => {
   const db = createLocalDb(':memory:');
   try {

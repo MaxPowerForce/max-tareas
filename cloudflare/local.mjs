@@ -9,12 +9,15 @@ export function createLocalDb(path = resolve('.cloudflare-local/tasks.sqlite')) 
   const fresh = !existsSync(path);
   const sqlite = new DatabaseSync(path);
   sqlite.exec(readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('./snapshot-version.sql', import.meta.url), 'utf8'));
   const wrap = (sql, args = []) => ({
     bind: (...values) => wrap(sql, values),
     all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
     first: async () => sqlite.prepare(sql).get(...args) ?? null,
     run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }),
-    execute: () => sqlite.prepare(sql).run(...args),
+    execute: () => /^\s*SELECT\b/i.test(sql)
+      ? { results: sqlite.prepare(sql).all(...args) }
+      : sqlite.prepare(sql).run(...args),
   });
   const db = {
     prepare: (sql) => wrap(sql),

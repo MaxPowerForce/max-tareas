@@ -19,41 +19,85 @@ export class Repository {
   private queue: Promise<void> = Promise.resolve();
   private pending = 0;
   private loading = false;
+  private refreshRequested = false;
+  private generation = 0;
+  private etag: string | null = null;
   private snapshot: Snapshot | null = null;
   private errors = new Set<(error: Error) => void>();
 
   constructor(_uid: string) {}
 
   private async refresh() {
-    if (this.loading || this.pending) return;
+    if (this.pending || document.visibilityState === 'hidden' || !this.listeners.size) return;
+    if (this.loading) { this.refreshRequested = true; return; }
     this.loading = true;
+    const generation = this.generation;
     try {
-      const res = await fetch('/api/snapshot', { cache: 'no-store' });
+      const res = await fetch('/api/snapshot', {
+        cache: 'no-store', headers: this.snapshot && this.etag ? { 'If-None-Match': this.etag } : {},
+      });
+      if (res.status === 304) return;
       if (!res.ok) throw new Error('No se pudieron cargar las tareas.');
       const data: Snapshot = await res.json();
-      if (!this.pending) {
+      if (!this.pending && generation === this.generation) {
         this.snapshot = data;
+        this.etag = res.headers.get('ETag');
         this.listeners.forEach((fn) => fn(data));
       }
     } catch (error) {
       this.errors.forEach((fn) => fn(error instanceof Error ? error : new Error('Sin conexión.')));
-    } finally { this.loading = false; }
+    } finally {
+      this.loading = false;
+      if (this.refreshRequested) {
+        this.refreshRequested = false;
+        void this.refresh();
+      }
+    }
+  }
+
+  private onVisibility = () => {
+    if (document.visibilityState === 'hidden') {
+      if (this.timer) clearInterval(this.timer);
+      this.timer = null;
+    } else {
+      this.startTimer();
+      void this.refresh();
+    }
+  };
+
+  private onFocus = () => { if (document.visibilityState !== 'hidden') void this.refresh(); };
+
+  private startTimer() {
+    if (!this.timer && document.visibilityState !== 'hidden') {
+      this.timer = setInterval(() => void this.refresh(), 60000);
+    }
   }
 
   private watch(fn: Listener, onError?: (error: Error) => void) {
+    const first = !this.listeners.size;
     this.listeners.add(fn);
     if (onError) this.errors.add(onError);
     if (this.snapshot) fn(this.snapshot);
-    else void this.refresh();
-    if (!this.timer) this.timer = setInterval(() => void this.refresh(), 15000);
+    if (first) {
+      document.addEventListener('visibilitychange', this.onVisibility);
+      window.addEventListener('focus', this.onFocus);
+      this.startTimer();
+      void this.refresh();
+    }
     return () => {
       this.listeners.delete(fn);
       if (onError) this.errors.delete(onError);
-      if (!this.listeners.size && this.timer) { clearInterval(this.timer); this.timer = null; }
+      if (!this.listeners.size) {
+        if (this.timer) clearInterval(this.timer);
+        this.timer = null;
+        document.removeEventListener('visibilitychange', this.onVisibility);
+        window.removeEventListener('focus', this.onFocus);
+      }
     };
   }
 
   private write(method: string, kind: string, id: string, data?: Record<string, unknown>) {
+    this.generation++;
     this.pending++;
     const operation = this.queue.then(async () => {
       const res = await fetch(`/api/records/${kind}/${id}`, {

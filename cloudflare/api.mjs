@@ -23,10 +23,26 @@ export async function handleApi(request, db, email) {
   const url = new URL(request.url);
   if (url.pathname === '/api/session' && request.method === 'GET') return json({ uid: 'personal', email });
   if (url.pathname === '/api/snapshot' && request.method === 'GET') {
-    const { results } = await db.prepare("SELECT kind, id, data FROM records WHERE kind IN ('tasks','projects','options')").all();
+    const versionQuery = 'SELECT token FROM snapshot_version WHERE id = 1';
+    const etagFor = (token) => `"snapshot-v1-${token}"`;
+    const conditional = request.headers.get('If-None-Match');
+    if (conditional) {
+      const version = await db.prepare(versionQuery).first();
+      if (version && conditional === etagFor(version.token)) {
+        return new Response(null, { status: 304, headers: { ETag: conditional, 'Cache-Control': 'no-store' } });
+      }
+    }
+    // D1 ejecuta el lote en una transacción para que versión y datos coincidan.
+    const [version, records] = await db.batch([
+      db.prepare(versionQuery),
+      db.prepare("SELECT kind, id, data FROM records WHERE kind IN ('tasks','projects','options')"),
+    ]);
+    if (!version.results[0]) throw new Error('Falta la versión de los datos.');
     const snapshot = { tasks: [], projects: [], options: [] };
-    for (const row of results) snapshot[row.kind].push({ ...JSON.parse(row.data), id: row.id });
-    return json(snapshot);
+    for (const row of records.results) snapshot[row.kind].push({ ...JSON.parse(row.data), id: row.id });
+    const response = json(snapshot);
+    response.headers.set('ETag', etagFor(version.results[0].token));
+    return response;
   }
   const match = url.pathname.match(/^\/api\/records\/(tasks|projects|options)\/([a-zA-Z0-9_-]{1,128})$/);
   if (!match) return json({ error: 'Ruta desconocida.' }, 404);

@@ -6,13 +6,15 @@ La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexi�
 
 ## Estado remoto
 
-Se ha desplegado [la aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. Las vistas previas están desactivadas. El cron de Notion está activo cada cinco minutos.
+Se ha desplegado [la aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. Las vistas previas están desactivadas. El cron de Notion está activo cada diez minutos.
 
 Se verificó el acceso privado y se probó crear, editar, recargar y borrar una tarea ficticia. Se copiaron los datos de Firebase a D1 y se verificó su igualdad antes del cambio. El workflow de sincronización de GitHub quedó desactivado, sin ejecuciones pendientes. La primera ejecución registrada en Cloudflare incorporó una tarea nueva de Notion, con 246 tareas sin cambios y cero errores. D1 contiene 247 tareas y 247 vínculos tras esa ejecución.
 
 Usa la aplicación privada para editar las tareas. Pages sigue usando Firebase y sus cambios ya no se sincronizan con Notion. Firebase conserva la copia anterior al cambio.
 
 Antes de volver a publicar, configura las variables de Access y el identificador de D1 del entorno de prueba. Verifica los enlaces de recursos del Worker y la política de Access después de cada publicación. Mantén el correo propietario fuera del repositorio y guárdalo como secreto en Cloudflare. El Worker deniega el acceso si faltan los valores de Access.
+
+La interfaz consulta la versión de los datos cada minuto mientras está visible y al recuperar el foco. Si no hay cambios, la API responde 304 sin leer todas las tareas. Los disparadores de `snapshot-version.sql` actualizan la versión al cambiar tareas, proyectos u opciones, incluidos los cambios procedentes de Notion. Los vínculos de sincronización no cambian la versión.
 
 ## Probar la interfaz sin una cuenta
 
@@ -30,8 +32,8 @@ Las pruebas automáticas se ejecutan con `npm run test:cloudflare`. Incluyen val
 
 1. Crea una base D1 exclusiva para pruebas. Define su identificador en `CLOUDFLARE_D1_ID`. El valor de ceros del repositorio sirve para desarrollo local.
 2. Configura Cloudflare Access para el Worker `max-tareas-cloudflare-test`, con una política que permita únicamente tu correo. Protege producción y vistas previas. Configura `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` y `ACCESS_EMAIL` en el entorno de compilación y despliegue. Si faltan, el Worker deniega el acceso.
-3. Inicializa la base de pruebas con `schema.sql`. Comprueba con una sesión autorizada y otra sin autorizar antes de importar datos personales. No publiques el Worker sin revisar su política de Access.
-4. Notion permanece desactivado sin sus secretos. Configura `NOTION_TOKEN`, `NOTION_DATABASE_ID` y, si hace falta, `NOTION_DATA_SOURCE_ID` como secretos del Worker. El modo predeterminado es prueba. `NOTION_LIVE=true` habilita escrituras. El cron está desactivado por defecto. Tras revisar la migración, define `ENABLE_NOTION_CRON=true` al desplegar para programarlo cada cinco minutos.
+3. Inicializa la base de pruebas con `schema.sql` y `snapshot-version.sql` antes de publicar la API. Comprueba con una sesión autorizada y otra sin autorizar antes de importar datos personales. No publiques el Worker sin revisar su política de Access.
+4. Notion permanece desactivado sin sus secretos. Configura `NOTION_TOKEN`, `NOTION_DATABASE_ID` y, si hace falta, `NOTION_DATA_SOURCE_ID` como secretos del Worker. El modo predeterminado es prueba. `NOTION_LIVE=true` habilita escrituras. El cron está desactivado por defecto. Tras revisar la migración, define `ENABLE_NOTION_CRON=true` al desplegar para programarlo cada diez minutos.
 5. Antes de activar escrituras de Notion, detén el workflow anterior para evitar dos sincronizadores sobre la misma tabla. Revisa los recuentos en modo prueba y conserva una copia de seguridad.
 
 Cloudflare Access requiere una organización Zero Trust. La organización de prueba ya está creada. La aplicación rechaza el acceso mientras falten los valores de Access. No cargues datos personales hasta verificar la política.
