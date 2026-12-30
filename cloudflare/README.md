@@ -8,7 +8,7 @@ La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexi�
 
 Se ha desplegado [la prueba privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. El propietario confirmó el inicio de sesión. Las vistas previas y el cron están desactivados.
 
-Se verificó que la página y las rutas de datos redirigen al inicio de sesión sin una sesión válida. Se probó crear, editar, recargar y borrar una tarea ficticia. Se copiaron 246 tareas, 5 proyectos, 28 opciones y 246 vínculos de sincronización desde Firebase. Los recuentos y las referencias coinciden. La producción sigue en Firebase y no se han configurado secretos de Notion en el Worker.
+Se verificó que la página y las rutas de datos redirigen al inicio de sesión sin una sesión válida. Se probó crear, editar, recargar y borrar una tarea ficticia. Se copiaron 246 tareas, 5 proyectos, 28 opciones y 246 vínculos de sincronización desde Firebase. Los recuentos y las referencias coinciden. La producción sigue en Firebase. Los secretos de Notion ya están configurados en el Worker y el cron sigue desactivado.
 
 Antes de volver a publicar, configura las variables de Access y el identificador de D1 del entorno de prueba. Verifica los enlaces de recursos del Worker y la política de Access después de cada publicación. Mantén el correo propietario fuera del repositorio y guárdalo como secreto en Cloudflare. El Worker deniega el acceso si faltan los valores de Access.
 
@@ -46,7 +46,7 @@ Con `node cloudflare/prepare-import.mjs RUTA_AL_JSON` se genera un archivo SQL l
 
 El workflow `cloudflare-notion-dry-run.yml` usa los secretos existentes de GitHub para leer Notion y Firebase. Compara los datos con el adaptador D1 sobre SQLite en memoria, sin escribir en Notion ni Firebase. Se ejecuta al cambiar el script o el workflow en la rama experimental.
 
-La primera ejecución encontró 246 tareas sin cambios, sin creaciones, borrados ni conflictos. La comparación tardó 3,35 segundos en GitHub. Este tiempo no mide el rendimiento del Worker ni de D1 remota. Para ello falta configurar los secretos de Notion en Cloudflare y ejecutar una prueba de solo lectura allí.
+La primera ejecución en GitHub tardó 3,35 segundos. La prueba posterior en el Worker con D1 remota tardó aproximadamente 2,9 segundos. Ambas encontraron 246 tareas sin cambios, sin creaciones, borrados ni conflictos. La duración mostrada es aproximada y no mide el tiempo de CPU facturable. Aún falta evaluar el consumo y planificar el cambio antes de activar escrituras automáticas.
 
 El Worker dispone de **Comprobar Notion** en el menú lateral. Para usarlo, añade `NOTION_TOKEN` y `NOTION_DATABASE_ID` en los secretos del Worker de prueba. Añade `NOTION_DATA_SOURCE_ID` si la tabla lo necesita. Usa los valores de la integración existente y comprueba que tenga acceso a las tablas necesarias.
 
