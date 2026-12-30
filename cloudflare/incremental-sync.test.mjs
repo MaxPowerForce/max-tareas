@@ -99,3 +99,25 @@ test('el adaptador filtra por fecha y pagina todos los cambios', async () => {
   assert.equal(queries[1].start_cursor, 'next');
   assert.deepEqual(queries[0].filter, { timestamp: 'last_edited_time', last_edited_time: { on_or_after: '2026-12-30T00:00:00Z' } });
 });
+
+test('una categoría secundaria de Notion no provoca consultas ni revisión completa', async () => {
+  const db = createLocalDb(':memory:');
+  try {
+    await db.prepare('DELETE FROM records').run();
+    const insert = db.prepare('INSERT INTO records (kind, id, data) VALUES (?, ?, ?)');
+    await insert.bind('options', 'o1', JSON.stringify({ kind: 'category', name: 'Segunda' })).run();
+    await insert.bind('tasks', 't1', JSON.stringify({ title: 'Tarea', categoryId: 'o1' })).run();
+    const store = createD1Store(db);
+    await store.setState('p1', 't1', {
+      title: 'Tarea', category: 'Primera', categoriesAll: ['Primera', 'Segunda'], placesAll: [],
+    });
+    const unexpected = async () => { throw new Error('Consulta innecesaria'); };
+    const notion = { enabled: new Set(['title', 'category']), listChangedTasks: async () => [],
+      getTask: unexpected, listTasks: unexpected };
+    const result = await runSync({ notion, store, since: '2026-12-30T00:00:00Z', today: '2026-12-30',
+      live: true, log: () => {} });
+    assert.equal(result.fullScan, false);
+    assert.equal(result.ops.unchanged, 1);
+    assert.equal(result.failures, 0);
+  } finally { db.close(); }
+});

@@ -294,7 +294,7 @@ export function createNotionClient({
       await loadTaskContext();
       contextReady = true;
       // Los cambios de nombre en proyectos no siempre editan las páginas de tareas.
-      return JSON.stringify([tasksSource, projectsSource, props, schema,
+      return JSON.stringify(['aliases-v2', tasksSource, projectsSource, props, schema,
         [...projectNames.entries()].sort(([a], [b]) => a.localeCompare(b))]);
     },
     /** Datos que se sincronizan de verdad (según las columnas que existen). */

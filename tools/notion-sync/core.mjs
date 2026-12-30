@@ -57,6 +57,11 @@ function canon(a, page) {
 }
 
 const sameBase = (a, b) => FIELDS.every((f) => normFields(a ?? {})[f] === normFields(b ?? {})[f]);
+const withAliases = (base, page) => ({
+  ...base, categoriesAll: page.categoriesAll || [], placesAll: page.placesAll || [],
+});
+const sameAliases = (a, b) => JSON.stringify(a?.categoriesAll ?? null) === JSON.stringify(b.categoriesAll) &&
+  JSON.stringify(a?.placesAll ?? null) === JSON.stringify(b.placesAll);
 
 /** Empareja tareas sin pareja: por título y, si hay varias iguales, por fecha. */
 function pairUnmapped(pages, tasks) {
@@ -177,7 +182,7 @@ export async function runSync({
       if (byId.has(s.pageId)) continue;
       const task = tasksById.get(s.taskId);
       // Si la app cambió o borró la tarea, consulta la página real antes de decidir.
-      if (!task || !s.base || !sameBase(appNormalized(task, data.maps), s.base)) {
+      if (!task || !s.base || !sameBase(canon(appNormalized(task, data.maps), s.base), s.base)) {
         needsPage.push(s.pageId);
       } else {
         // La base representa una página sin cambios desde la última pasada.
@@ -278,12 +283,15 @@ export async function runSync({
     const task = taskById.get(s.taskId);
     if (page && task) {
       const m = s.base ? mergeWithBase(page, task, s.base) : mergeFirstTime(page, task);
+      m.base = withAliases(m.base, page);
       ops.conflicts += m.conflicts || 0;
       if (Object.keys(m.toApp).length || Object.keys(m.toNotion).length) {
         ops.merges.push(m);
       } else {
         ops.unchanged++;
-        if (!s.base || !sameBase(s.base, m.base)) ops.stateSet.push([s.pageId, s.taskId, m.base]);
+        if (!s.base || !sameBase(s.base, m.base) || !sameAliases(s.base, m.base)) {
+          ops.stateSet.push([s.pageId, s.taskId, m.base]);
+        }
       }
     } else if (page && !task) {
       ops.archiveInNotion.push(s.pageId); // borrada en la app
@@ -301,6 +309,7 @@ export async function runSync({
   for (const [page, task] of pairs) {
     ops.paired++;
     const m = mergeFirstTime(page, task);
+    m.base = withAliases(m.base, page);
     if (Object.keys(m.toApp).length || Object.keys(m.toNotion).length) ops.merges.push(m);
     else ops.stateSet.push([page.id, task.id, m.base]);
   }
@@ -383,7 +392,7 @@ export async function runSync({
   await runConcurrent(ops.createInApp, async (page) => {
     await attempt('crear en app', async () => {
       const id = await store.addTask(page, today);
-      await store.setState(page.id, id, normFields(page));
+      await store.setState(page.id, id, withAliases(normFields(page), page));
     });
   });
   await runConcurrent(ops.createInNotion, async (task) => {
