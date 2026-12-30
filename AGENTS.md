@@ -115,8 +115,9 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - Para comprobar el experimento ejecuta `npm run test:cloudflare` y `npm run build:worker`.
 - La vista previa de Pages de `experimento/cloudflare-d1` usa el modo Cloudflare y no debe conectarse a Firebase de producción. Pages no proporciona la API D1 del Worker.
 - Publica el Worker experimental por separado. Cloudflare Access debe estar habilitado y limitado al correo propietario antes de importar datos. No cambies la rama de producción ni actives dos sincronizadores.
-- El Worker de prueba y su D1 con una copia de los datos existen en Cloudflare. El subdominio está protegido por Access con una política limitada al correo propietario. Las vistas previas y el cron están desactivados. Verifica Access después de publicar. Consulta el estado en `cloudflare/README.md`.
-- El cron requiere `ENABLE_NOTION_CRON=true` al desplegar. No lo habilites hasta revisar los datos y detener la sincronización anterior.
+- El Worker privado y D1 están en Cloudflare. Access permite únicamente el correo propietario. Las vistas previas están desactivadas. Verifica Access después de publicar. Consulta el estado en `cloudflare/README.md`.
+- El cron de Cloudflare está activo cada cinco minutos y el workflow anterior está desactivado. Conserva los secretos y el cron al desplegar. `ENABLE_NOTION_CRON=true` configura el cron desde el proyecto. Nunca actives ambos sincronizadores.
+- La última ejecución se registra en `sync_runs`. La aplicación de Pages en `main` sigue usando Firebase. Usa la URL privada del Worker para editar los datos actuales.
 
 ## Convenciones para cambios
 

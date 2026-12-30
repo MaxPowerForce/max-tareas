@@ -9,3 +9,10 @@ CREATE TABLE IF NOT EXISTS sync_lock (
   owner TEXT NOT NULL,
   expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sync_runs (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  started_at TEXT NOT NULL,
+  finished_at TEXT,
+  status TEXT NOT NULL,
+  summary TEXT CHECK (summary IS NULL OR json_valid(summary))
+);

@@ -40,6 +40,9 @@ export default {
     ).bind(owner, now + 16 * 60 * 1000, now).run();
     if (!lock.meta.changes) return;
     try {
+    await env.DB.prepare(
+      "INSERT INTO sync_runs (id, started_at, finished_at, status, summary) VALUES (1, ?, NULL, 'running', NULL) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, finished_at = NULL, status = 'running', summary = NULL",
+    ).bind(new Date(now).toISOString()).run();
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: env.TZ_NAME || 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
     }).formatToParts(new Date());
@@ -50,9 +53,21 @@ export default {
       dataSourceId: env.NOTION_DATA_SOURCE_ID || undefined, props: PROPS,
     });
     const result = await runSync({
-      notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true',
+      notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true', log: () => {},
     });
+      const summary = {
+        unchanged: result.ops.unchanged, merges: result.ops.merges.length,
+        createInApp: result.ops.createInApp.length, createInNotion: result.ops.createInNotion.length,
+        deleteInApp: result.ops.deleteInApp.length, archiveInNotion: result.ops.archiveInNotion.length,
+        conflicts: result.ops.conflicts, failures: result.failures || 0,
+      };
+      await env.DB.prepare('UPDATE sync_runs SET finished_at = ?, status = ?, summary = ? WHERE id = 1')
+        .bind(new Date().toISOString(), result.failures ? 'failed' : 'ok', JSON.stringify(summary)).run();
       if (result.failures) throw new Error('La sincronización terminó con errores.');
+    } catch (error) {
+      await env.DB.prepare("UPDATE sync_runs SET finished_at = ?, status = 'failed' WHERE id = 1 AND status = 'running'")
+        .bind(new Date().toISOString()).run();
+      throw error;
     } finally {
       await env.DB.prepare('DELETE FROM sync_lock WHERE id = 1 AND owner = ?').bind(owner).run();
     }

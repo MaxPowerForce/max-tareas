@@ -1,14 +1,16 @@
 # Prueba de Cloudflare
 
-La rama mantiene Firebase como opción predeterminada. El modo Cloudflare usa una API de Worker y una base D1. La prueba remota contiene una copia de datos reales y mantiene Notion desactivado automáticamente.
+La rama mantiene Firebase como opción predeterminada para Pages. El Worker privado utiliza una API y D1 como almacén y sincroniza con Notion.
 
 La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexión a Firebase. Para una prueba funcional remota se necesita el Worker independiente y su base D1. La aplicación de producción de Pages permanece en `main`.
 
 ## Estado remoto
 
-Se ha desplegado [la prueba privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. El propietario confirmó el inicio de sesión. Las vistas previas y el cron están desactivados.
+Se ha desplegado [la aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) en `max-tareas-cloudflare-test`, con una base D1 en la jurisdicción de la UE. Cloudflare Access protege todo el Worker y permite únicamente el correo propietario mediante un código enviado por correo. Las vistas previas están desactivadas. El cron de Notion está activo cada cinco minutos.
 
-Se verificó que la página y las rutas de datos redirigen al inicio de sesión sin una sesión válida. Se probó crear, editar, recargar y borrar una tarea ficticia. Se copiaron 246 tareas, 5 proyectos, 28 opciones y 246 vínculos de sincronización desde Firebase. Los recuentos y las referencias coinciden. La producción sigue en Firebase. Los secretos de Notion ya están configurados en el Worker y el cron sigue desactivado.
+Se verificó el acceso privado y se probó crear, editar, recargar y borrar una tarea ficticia. Se copiaron los datos de Firebase a D1 y se verificó su igualdad antes del cambio. El workflow de sincronización de GitHub quedó desactivado, sin ejecuciones pendientes. La primera ejecución registrada en Cloudflare incorporó una tarea nueva de Notion, con 246 tareas sin cambios y cero errores. D1 contiene 247 tareas y 247 vínculos tras esa ejecución.
+
+Usa la aplicación privada para editar las tareas. Pages sigue usando Firebase y sus cambios ya no se sincronizan con Notion. Firebase conserva la copia anterior al cambio.
 
 Antes de volver a publicar, configura las variables de Access y el identificador de D1 del entorno de prueba. Verifica los enlaces de recursos del Worker y la política de Access después de cada publicación. Mantén el correo propietario fuera del repositorio y guárdalo como secreto en Cloudflare. El Worker deniega el acceso si faltan los valores de Access.
 
@@ -34,7 +36,7 @@ Las pruebas automáticas se ejecutan con `npm run test:cloudflare`. Incluyen val
 
 Cloudflare Access requiere una organización Zero Trust. La organización de prueba ya está creada. La aplicación rechaza el acceso mientras falten los valores de Access. No cargues datos personales hasta verificar la política.
 
-La sincronización actual lee las tablas completas. Hay que medir CPU y consumo de D1 en Cloudflare antes de reducir el intervalo. El plan gratuito de Workers tiene un límite de CPU de 10 ms por ejecución. La prueba local no demuestra que la sincronización completa quepa en esa cuota.
+La sincronización actual lee las tablas completas. Revisa CPU y consumo de D1 antes de reducir el intervalo. La tabla `sync_runs` registra el inicio, fin y resumen de la última ejecución. La duración de una prueba HTTP no mide CPU facturable.
 
 ## Copia de datos desde Firebase
 
@@ -46,11 +48,13 @@ Con `node cloudflare/prepare-import.mjs RUTA_AL_JSON` se genera un archivo SQL l
 
 El workflow `cloudflare-notion-dry-run.yml` usa los secretos existentes de GitHub para leer Notion y Firebase. Compara los datos con el adaptador D1 sobre SQLite en memoria, sin escribir en Notion ni Firebase. Se ejecuta al cambiar el script o el workflow en la rama experimental.
 
-La primera ejecución en GitHub tardó 3,35 segundos. La prueba posterior en el Worker con D1 remota tardó aproximadamente 2,9 segundos. Ambas encontraron 246 tareas sin cambios, sin creaciones, borrados ni conflictos. La duración mostrada es aproximada y no mide el tiempo de CPU facturable. Aún falta evaluar el consumo y planificar el cambio antes de activar escrituras automáticas.
+La primera ejecución en GitHub tardó 3,35 segundos. Una prueba posterior en el Worker con D1 remota tardó aproximadamente 2,9 segundos. Ambas encontraron 246 tareas sin cambios. La duración mostrada es aproximada y no mide el tiempo de CPU facturable.
 
-El Worker dispone de **Comprobar Notion** en el menú lateral. Para usarlo, añade `NOTION_TOKEN` y `NOTION_DATABASE_ID` en los secretos del Worker de prueba. Añade `NOTION_DATA_SOURCE_ID` si la tabla lo necesita. Usa los valores de la integración existente y comprueba que tenga acceso a las tablas necesarias.
+El Worker dispone de **Comprobar Notion** en el menú lateral. Requiere `NOTION_TOKEN` y `NOTION_DATABASE_ID` en los secretos del Worker. Añade `NOTION_DATA_SOURCE_ID` si la tabla lo necesita. Usa los valores de la integración existente y comprueba que tenga acceso a las tablas necesarias.
 
-La comprobación compara los datos de D1 con Notion y muestra duración y recuentos. No escribe en D1 ni en Notion, incluso si `NOTION_LIVE` estuviera activado. El cron sigue desactivado. No compartas el token en el chat ni lo guardes en Git.
+La comprobación compara los datos de D1 con Notion y muestra duración y recuentos. No escribe en D1 ni en Notion, incluso si `NOTION_LIVE` estuviera activado. No compartas el token en el chat ni lo guardes en Git.
+
+Para volver a Firebase, detén primero las escrituras del Worker, retira el cron y espera a que se propague el cambio. Comprueba las últimas ejecuciones y reconcilia los datos antes de reactivar el workflow anterior. No mantengas ambos sincronizadores activos.
 
 ## Alcance de la prueba
 
