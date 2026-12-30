@@ -50,4 +50,4 @@ La primera ejecución encontró 246 tareas sin cambios, sin creaciones, borrados
 
 ## Alcance de la prueba
 
-La interfaz Cloudflare requiere conexión. No incorpora aún la caché y la cola de escritura sin conexión de Firestore. Antes de sustituir la versión actual hay que decidir cómo conservar ese comportamiento, verificar Access en remoto y medir el consumo real. Firebase y el workflow existente siguen disponibles.\n
+La interfaz Cloudflare requiere conexión. No incorpora aún la caché y la cola de escritura sin conexión de Firestore. Antes de sustituir la versión actual hay que decidir cómo conservar ese comportamiento y medir el consumo real. Firebase y el workflow existente siguen disponibles.
