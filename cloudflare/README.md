@@ -48,6 +48,10 @@ El workflow `cloudflare-notion-dry-run.yml` usa los secretos existentes de GitHu
 
 La primera ejecución encontró 246 tareas sin cambios, sin creaciones, borrados ni conflictos. La comparación tardó 3,35 segundos en GitHub. Este tiempo no mide el rendimiento del Worker ni de D1 remota. Para ello falta configurar los secretos de Notion en Cloudflare y ejecutar una prueba de solo lectura allí.
 
+El Worker dispone de **Comprobar Notion** en el menú lateral. Para usarlo, añade `NOTION_TOKEN` y `NOTION_DATABASE_ID` en los secretos del Worker de prueba. Añade `NOTION_DATA_SOURCE_ID` si la tabla lo necesita. Usa los valores de la integración existente y comprueba que tenga acceso a las tablas necesarias.
+
+La comprobación compara los datos de D1 con Notion y muestra duración y recuentos. No escribe en D1 ni en Notion, incluso si `NOTION_LIVE` estuviera activado. El cron sigue desactivado. No compartas el token en el chat ni lo guardes en Git.
+
 ## Alcance de la prueba
 
 La interfaz Cloudflare requiere conexión. No incorpora aún la caché y la cola de escritura sin conexión de Firestore. Antes de sustituir la versión actual hay que decidir cómo conservar ese comportamiento y medir el consumo real. Firebase y el workflow existente siguen disponibles.

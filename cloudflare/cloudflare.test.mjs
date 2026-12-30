@@ -6,6 +6,7 @@ import { authenticate } from './auth.mjs';
 import { createD1Store } from './sync-store.mjs';
 import worker from './worker.mjs';
 import { runSync } from '../tools/notion-sync/core.mjs';
+import { checkNotion } from './notion-check.mjs';
 
 const request = (path, method = 'GET', body, origin = 'http://localhost') => new Request('http://localhost' + path, {
   method, headers: { Origin: origin, 'Content-Type': 'application/json' },
@@ -98,5 +99,20 @@ test('el núcleo sincroniza con el almacén D1 y conserva el vínculo entre pasa
     pages[0].done = true;
     await runSync({ ...args, live: true });
     assert.equal((await store.loadAll()).tasks.find((t) => t.id === state.taskId).done, true);
+  } finally { db.close(); }
+});
+
+test('la comprobación de Notion es de solo lectura y exige configuración', async () => {
+  assert.equal(await checkNotion({}), null);
+  const db = createLocalDb(':memory:');
+  try {
+    const before = await db.prepare('SELECT * FROM records ORDER BY kind, id').all();
+    const noWrite = () => { throw new Error('No debe escribir'); };
+    const result = await checkNotion(
+      { DB: db, NOTION_TOKEN: 'test', NOTION_DATABASE_ID: 'test' },
+      () => ({ listTasks: async () => [], createTask: noWrite, updateTask: noWrite, archive: noWrite }),
+    );
+    assert.ok(result.createInNotion > 0);
+    assert.deepEqual(await db.prepare('SELECT * FROM records ORDER BY kind, id').all(), before);
   } finally { db.close(); }
 });

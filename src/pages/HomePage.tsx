@@ -48,6 +48,7 @@ import { TaskDetail } from './TaskDetail';
 interface HomePageProps {
   user: { uid: string; email: string | null };
   onSignOut: () => void;
+  onCheckNotion?: () => void;
 }
 
 interface FilterMenuState {
@@ -92,7 +93,7 @@ function filterFor(key: string, all: Task[]): Task[] {
   }
 }
 
-export function HomePage({ user, onSignOut }: HomePageProps) {
+export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
   const repo = useMemo(() => new Repository(user.uid), [user.uid]);
   const windowWidth = useWindowWidth();
 
@@ -505,6 +506,12 @@ export function HomePage({ user, onSignOut }: HomePageProps) {
         )}
       </div>
 
+      {onCheckNotion && (
+        <button type="button" className="nav-item" onClick={onCheckNotion}>
+          <CheckCircle2 size={20} />
+          <span className="nav-item-label">Comprobar Notion</span>
+        </button>
+      )}
       <div className="sidebar-footer">
         <UserCircle size={20} color="var(--text-muted)" />
         <span className="sidebar-email">{user.email ?? 'Usuario'}</span>

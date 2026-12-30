@@ -4,11 +4,27 @@ import { createD1Store } from './sync-store.mjs';
 import { createNotionClient } from '../tools/notion-sync/notion.mjs';
 import { runSync } from '../tools/notion-sync/core.mjs';
 import { PROPS } from '../tools/notion-sync/config.mjs';
+import { checkNotion } from './notion-check.mjs';
 
 export default {
   async fetch(request, env) {
     const email = await authenticate(request, env);
     if (!email) return Response.json({ error: 'Acceso denegado.' }, { status: 403 });
+    const url = new URL(request.url);
+    if (url.pathname === '/api/notion-check') {
+      const headers = { 'Cache-Control': 'no-store' };
+      if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) {
+        return Response.json({ error: 'Solicitud no permitida.' }, { status: 403, headers });
+      }
+      try {
+        const result = await checkNotion(env);
+        return result
+          ? Response.json(result, { headers })
+          : Response.json({ error: 'Falta configurar Notion en Cloudflare.' }, { status: 503, headers });
+      } catch {
+        return Response.json({ error: 'No se pudo completar la prueba de Notion.' }, { status: 500, headers });
+      }
+    }
     if (new URL(request.url).pathname.startsWith('/api/')) {
       try { return await handleApi(request, env.DB, email); }
       catch { return Response.json({ error: 'No se pudo completar la operación.' }, { status: 500 }); }
