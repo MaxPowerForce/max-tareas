@@ -39,7 +39,7 @@ const today = `${part('year')}-${part('month')}-${part('day')}`;
 
 // ¿Aplicar cambios o solo probar?
 //  - Ejecución manual: según lo que elijas en el botón "Run workflow".
-//  - Ejecución automática (cada pocos minutos): solo si existe la variable SYNC_LIVE = true.
+//  - Ejecución fuera de GitHub Actions: solo si VAR_LIVE es true.
 const live =
   process.env.EVENT_NAME === 'workflow_dispatch'
     ? process.env.INPUT_MODE === 'aplicar'

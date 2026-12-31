@@ -1,4 +1,4 @@
-# Max Tareas (Web — React + Firebase + Cloudflare Pages)
+# Max Tareas
 
 App web de gestión de tareas personales, offline-first y **costo \$0**.
 
@@ -58,22 +58,16 @@ Comparte el **mismo esquema de Firestore** que la versión Flutter (`users/{uid}
 
 ## Sincronización con Notion
 
-La rama `experimento/cloudflare-d1` contiene una [prueba con Cloudflare Workers y D1](cloudflare/README.md). Ejecuta `npm run dev:cloudflare` para probar la interfaz con datos ficticios. La versión de producción sigue usando Firebase.
+La integración con [Cloudflare Workers y D1](cloudflare/README.md) está en `main`. Ejecuta `npm run dev:cloudflare` para probar la interfaz con datos ficticios. Cloudflare Pages sigue usando Firebase por defecto.
 
 La [aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) está protegida por Cloudflare Access y utiliza D1. La sincronización con Notion se ejecuta cada diez minutos desde Cloudflare. La interfaz comprueba cambios cada minuto mientras está visible y al recuperar el foco. El workflow anterior de GitHub está desactivado. Pages sigue usando Firebase y sus cambios ya no se sincronizan con Notion. Usa la aplicación privada para editar las tareas. La versión de Cloudflare requiere conexión. Consulta la guía para revisar el estado y la recuperación.
 
 El sincronizador consulta principalmente las páginas editadas, con dos minutos de solapamiento. Hace una revisión completa cada 24 horas y después de fallos o cambios de configuración. Los archivos de Notion pueden tardar hasta esa revisión en reflejarse en la app.
 
-El proceso de GitHub Actions en `tools/notion-sync` sincroniza la tabla de tareas de Notion con las tareas de un usuario de Firebase. La app web sigue funcionando sin configurar Notion. El vínculo y la última versión sincronizada se guardan en `users/{uid}/syncState`, igual que en `max-tareas-sync`.
+## Recuperación con Firebase
 
-Se sincronizan título, completada, importante, Mi día, categoría, lugar y proyecto. Las notas, los pasos, el orden y la fecha de vencimiento permanecen en la app. Mi día conserva la marca hasta que se quite manualmente. Si ambos lados editan el mismo campo entre pasadas, gana Notion. Borrar una tarea en la app la archiva en Notion. Archivar o borrar una página de Notion elimina definitivamente la tarea de Firestore.
+El código anterior de `tools/notion-sync` permite recuperar la sincronización con Firebase. Su workflow de GitHub solo admite ejecuciones manuales. Antes de usarlo, detén el cron del Worker, espera a que termine cualquier ejecución y reconcilia D1 con Firebase y Notion. Consulta [la guía de Cloudflare](cloudflare/README.md).
 
-### Configuración
+Se sincronizan título, completada, importante, Mi día, categoría, lugar y proyecto. Las notas, los pasos, el orden y la fecha de vencimiento permanecen en la app. Si ambos lados editan el mismo campo entre pasadas, gana Notion. Los borrados se propagan con los límites de seguridad del sincronizador.
 
-1. Crea una integración interna en Notion con permisos de lectura, actualización e inserción. Comparte con ella las tablas de tareas y proyectos. Los nombres de las columnas se configuran en `tools/notion-sync/config.mjs`.
-2. En **Settings → Secrets and variables → Actions** de este repositorio, crea los secretos `NOTION_TOKEN`, `NOTION_DATABASE_ID`, `FIREBASE_SERVICE_ACCOUNT` (JSON completo de una cuenta de servicio del proyecto Firebase) y `FIREBASE_UID` (UID del usuario). Si la tabla tiene varias fuentes y no se puede elegir automáticamente, añade `NOTION_DATA_SOURCE_ID`. Nunca guardes claves en el código.
-3. Si ya usabas el repositorio de sincronización, utiliza la misma tabla, proyecto Firebase y UID para conservar los vínculos. Desactiva su workflow antes de activar este para evitar ejecuciones simultáneas. Los secretos de GitHub no se trasladan entre repositorios.
-4. Una vez disponible el workflow en la rama predeterminada, ejecuta **Actions → Sincronizar Notion → Run workflow → prueba**. Revisa los recuentos antes de ejecutar **aplicar**. El modo prueba no escribe datos. Hay un límite de 25 creaciones y 10 borrados o archivados por pasada. La opción de lote manual permite superarlo tras revisar el plan.
-5. Para aplicar cambios automáticamente cada cinco minutos, crea la variable de repositorio `SYNC_LIVE` con valor `true`. Sin ella, las ejecuciones programadas solo prueban. Puedes pausar las escrituras quitando la variable. GitHub puede retrasar o desactivar las ejecuciones programadas.
-
-Para comprobar la lógica sin credenciales, ejecuta `npm test` dentro de `tools/notion-sync`. Para ejecutar una pasada local se necesitan las variables de entorno indicadas en el workflow y las dependencias de esa carpeta. Por defecto, una ejecución local usa modo prueba.
+Para ejecutar las pruebas, usa `npm run test:cloudflare` y `npm test` dentro de `tools/notion-sync`.

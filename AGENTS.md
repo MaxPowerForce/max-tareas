@@ -16,7 +16,7 @@ Guía para agentes de IA y colaboradores. Si cambias la arquitectura, el esquema
 - **lucide-react** para iconos.
 - CSS propio con variables custom (`src/index.css`), tema claro/oscuro según `prefers-color-scheme`, color semilla `#2564CF`.
 - **Vitest** para tests unitarios.
-- Sincronización opcional con Notion mediante GitHub Actions y Firebase Admin en `tools/notion-sync`.
+- Sincronización activa de Notion mediante el Worker privado y D1. El código compartido está en `tools/notion-sync`. El workflow de Firebase se conserva para recuperación manual.
 
 ## Comandos
 
@@ -107,19 +107,19 @@ Las reglas de seguridad de Firestore se gestionan en la consola de Firebase.
 - Rama de producción: `main`. Previews automáticos en todas las ramas.
 - Variables de entorno opcionales (`VITE_FIREBASE_*`) si se desea sobreescribir los valores por defecto de `src/lib/firebase.ts`.
 
-## Experimento con Cloudflare D1
+## Cloudflare Worker y D1
 
-- La opción experimental está en `cloudflare/`, `cloudflare.config.ts` y `src/data/cloudRepository.ts`. Consulta `cloudflare/README.md`.
+- La integración está en `cloudflare/`, `cloudflare.config.ts` y `src/data/cloudRepository.ts`. Consulta `cloudflare/README.md`.
 - Firebase sigue siendo la opción predeterminada. El modo `cloudflare-worker` utiliza la API privada y D1.
 - No publiques datos reales ni actives Notion sin verificar Access y detener el sincronizador anterior. Mantén `NOTION_LIVE` desactivado durante las pruebas.
-- Para comprobar el experimento ejecuta `npm run test:cloudflare` y `npm run build:worker`.
-- La vista previa de Pages de `experimento/cloudflare-d1` usa el modo Cloudflare y no debe conectarse a Firebase de producción. Pages no proporciona la API D1 del Worker.
-- Publica el Worker experimental por separado. Cloudflare Access debe estar habilitado y limitado al correo propietario antes de importar datos. No cambies la rama de producción ni actives dos sincronizadores.
+- Para comprobar la integración ejecuta `npm run test:cloudflare` y `npm run build:worker`.
+- Pages sigue compilando con Firebase por defecto. El Worker privado sirve la interfaz conectada a D1. Pages no proporciona la API del Worker.
+- Publica el Worker por separado. Cloudflare Access debe estar habilitado y limitado al correo propietario antes de importar datos. No actives dos sincronizadores.
 - El Worker privado y D1 están en Cloudflare. Access permite únicamente el correo propietario. Las vistas previas están desactivadas. Verifica Access después de publicar. Consulta el estado en `cloudflare/README.md`.
 - El cron de Cloudflare está activo cada diez minutos y el workflow anterior está desactivado. Conserva los secretos y el cron al desplegar. `ENABLE_NOTION_CRON=true` configura el cron desde el proyecto. Nunca actives ambos sincronizadores.
 - La interfaz comprueba cambios cada 60 segundos mientras está visible y al recuperar el foco. D1 mantiene la versión de los datos visibles mediante los disparadores de `cloudflare/snapshot-version.sql`. Aplica esa migración antes de publicar la API.
 - Notion se consulta incrementalmente con dos minutos de solapamiento. `sync_checkpoint` guarda la última pasada correcta. Se realiza una revisión completa cada 24 horas y tras fallos o cambios de proyectos y configuración. Los archivos de Notion pueden tardar hasta la revisión completa en reflejarse en la app.
-- La última ejecución se registra en `sync_runs`. La aplicación de Pages en `main` sigue usando Firebase. Usa la URL privada del Worker para editar los datos actuales.
+- La última ejecución se registra en `sync_runs`. Pages sigue usando Firebase y sus datos no se sincronizan con Notion. Usa la URL privada del Worker para editar los datos actuales.
 
 ## Convenciones para cambios
 

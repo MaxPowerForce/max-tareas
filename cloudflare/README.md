@@ -1,8 +1,8 @@
-# Prueba de Cloudflare
+# Cloudflare Worker y D1
 
-La rama mantiene Firebase como opción predeterminada para Pages. El Worker privado utiliza una API y D1 como almacén y sincroniza con Notion.
+El repositorio mantiene Firebase como opción predeterminada para Pages. El Worker privado utiliza una API y D1 como almacén y sincroniza con Notion.
 
-La rama `experimento/cloudflare-d1` genera una vista previa de Pages sin conexión a Firebase. Para una prueba funcional remota se necesita el Worker independiente y su base D1. La aplicación de producción de Pages permanece en `main`.
+La integración está incorporada en `main`. Para usar la aplicación con D1 se necesita el Worker independiente. Pages sigue desplegando la versión Firebase desde `main`.
 
 ## Estado remoto
 
