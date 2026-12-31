@@ -1,6 +1,13 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 
-// El identificador de ceros se usa solo para desarrollo local.
+// La producción exige los recursos existentes. Los secretos se conservan en Cloudflare.
+if (process.env.DEPLOY_PRODUCTION === 'true') {
+  for (const key of ['CLOUDFLARE_D1_ID', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD']) {
+    if (!process.env[key]) throw new Error(`Falta ${key} para desplegar en producción.`);
+  }
+  if (process.env.ENABLE_NOTION_CRON !== 'true') throw new Error('Falta habilitar el cron de Notion.');
+}
+
 export default defineConfig({
   worker: {
     name: 'max-tareas-cloudflare-test',
@@ -15,10 +22,9 @@ export default defineConfig({
       }),
       ACCESS_TEAM_DOMAIN: bindings.text(process.env.ACCESS_TEAM_DOMAIN || ''),
       ACCESS_AUD: bindings.text(process.env.ACCESS_AUD || ''),
-      ACCESS_EMAIL: bindings.text(process.env.ACCESS_EMAIL || ''),
     },
     triggers: process.env.ENABLE_NOTION_CRON === 'true'
-    ? [triggers.scheduled({ schedule: '*/10 * * * *' })]
-    : [],
+      ? [triggers.scheduled({ schedule: '*/10 * * * *' })]
+      : [],
   },
 });
