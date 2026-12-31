@@ -34,7 +34,7 @@ export function isOverdue(d: Date, now: Date = new Date()): boolean {
 
 /**
  * Colores de fondo disponibles para categorías y lugares.
- * Se almacenan como enteros ARGB (0xFFRRGGBB) para compatibilidad total con Firestore.
+ * Se almacenan como enteros ARGB (0xFFRRGGBB) para conservar los colores de las opciones.
  */
 export const kPalette: { argb: number; name: string }[] = [
   { argb: 0xffe0e0e0, name: 'Gris' },

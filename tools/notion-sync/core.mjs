@@ -1,5 +1,5 @@
-// Núcleo de la sincronización bidireccional Notion <-> app (Firestore).
-// No habla con Notion ni con Firebase directamente: recibe dos "adaptadores"
+// Núcleo de la sincronización bidireccional Notion <-> app.
+// No habla con Notion ni con la base de datos directamente: recibe dos "adaptadores"
 // (notion y store), por eso se puede probar con datos simulados.
 //
 // Idea: de cada tarea emparejada se guarda cómo estaba en la última

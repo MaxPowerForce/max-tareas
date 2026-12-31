@@ -1,5 +1,3 @@
-import { Timestamp } from 'firebase/firestore';
-
 /** Subtarea ("paso") dentro de una tarea. */
 export interface SubTask {
   title: string;
@@ -46,32 +44,14 @@ export interface OptionItem {
   createdAt: Date;
 }
 
-function toDate(value: unknown, fallback: Date): Date {
-  if (value instanceof Timestamp) return value.toDate();
-  if (value instanceof Date) return value;
-  if (
-    value &&
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    return (value as { toDate: () => Date }).toDate();
-  }
-  return fallback;
+function toNullableDate(value: unknown): Date | null {
+  if (!(value instanceof Date) && typeof value !== 'string') return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function toNullableDate(value: unknown): Date | null {
-  if (value == null) return null;
-  if (value instanceof Timestamp) return value.toDate();
-  if (value instanceof Date) return value;
-  if (
-    typeof value === 'object' &&
-    'toDate' in value &&
-    typeof (value as { toDate?: unknown }).toDate === 'function'
-  ) {
-    return (value as { toDate: () => Date }).toDate();
-  }
-  return null;
+function toDate(value: unknown, fallback: Date): Date {
+  return toNullableDate(value) ?? fallback;
 }
 
 export function subTaskFromMap(data: Record<string, unknown> = {}): SubTask {
@@ -112,11 +92,11 @@ export function taskToMap(t: Task): Record<string, unknown> {
     placeId: t.placeId,
     done: t.done,
     important: t.important,
-    dueDate: t.dueDate ? Timestamp.fromDate(t.dueDate) : null,
+    dueDate: t.dueDate ? t.dueDate.toISOString() : null,
     myDay: t.myDay,
     notes: t.notes,
     steps: t.steps.map((s) => ({ title: s.title, done: s.done })),
-    createdAt: Timestamp.fromDate(t.createdAt),
+    createdAt: t.createdAt.toISOString(),
   };
   if (t.order !== null) {
     map.order = t.order;

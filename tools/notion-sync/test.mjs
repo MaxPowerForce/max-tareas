@@ -1,4 +1,4 @@
-// Pruebas con datos simulados (no tocan ni Notion ni Firebase).
+// Pruebas con datos simulados (no tocan servicios externos).
 // Ejecutar:  node test.mjs
 import assert from 'node:assert/strict';
 import { runSync, normFields } from './core.mjs';
@@ -22,7 +22,7 @@ const test = async (name, fn) => {
 
 // ---------------------------------------------------------------- simulados
 
-/** Almacén (Firestore) simulado en memoria. */
+/** Almacén simulado en memoria. */
 function fakeStore({ tasks = [], options = [], projects = [], state = [] } = {}) {
   let n = 100;
   const s = { tasks, options, projects, state, calls: [] };
