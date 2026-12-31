@@ -1,3 +1,6 @@
+import { changePrivateState as changeState } from './privateDatabase';
+export { readPrivateState as readState, changePrivateState as changeState } from './privateDatabase';
+
 export type Row = Record<string, unknown> & { id: string };
 export type Snapshot = { tasks: Row[]; projects: Row[]; options: Row[] };
 export type Kind = keyof Snapshot;
@@ -11,16 +14,6 @@ export type OfflineState = {
   revision?: number;
   lease?: { owner: string; until: number };
 };
-const empty = (): OfflineState => ({ session: null, server: null, etag: null, operations: [] });
-let database: Promise<IDBDatabase> | undefined;
-function openDatabase(): Promise<IDBDatabase> {
-  return database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('max-tareas-private', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('state');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
 const channel = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
   ? new BroadcastChannel('max-tareas-state') : null;
 export function notifyState() {
@@ -29,34 +22,6 @@ export function notifyState() {
 }
 if (channel) channel.onmessage = () => window.dispatchEvent(new Event('cloud-local-state'));
 
-export async function readState(): Promise<OfflineState> {
-  const db = await openDatabase();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction('state', 'readonly').objectStore('state').get('personal');
-    request.onsuccess = () => resolve(request.result ?? empty());
-    request.onerror = () => reject(request.error);
-  });
-}
-// Una sola transacción conserva juntos los datos y la cola, también entre pestañas.
-export async function changeState<T>(fn: (state: OfflineState) => T): Promise<T> {
-  const db = await openDatabase();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('state', 'readwrite');
-    const store = tx.objectStore('state');
-    const request = store.get('personal');
-    let result: T;
-    request.onsuccess = () => {
-      try {
-        const state: OfflineState = request.result ?? empty();
-        result = fn(state);
-        store.put(state, 'personal');
-      } catch (error) { tx.abort(); reject(error); }
-    };
-    tx.oncomplete = () => resolve(result);
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error ?? new Error('No se pudo guardar en el dispositivo.'));
-  });
-}
 export function applyOperation(snapshot: Snapshot, op: Operation): Snapshot {
   const next = { ...snapshot, [op.kind]: snapshot[op.kind].map(row => ({ ...row })) };
   const rows = next[op.kind];
@@ -94,3 +59,4 @@ export async function forgetDevice() {
   });
   notifyState();
 }
+

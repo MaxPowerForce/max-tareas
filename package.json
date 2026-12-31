@@ -14,7 +14,9 @@
     "test:sync": "node tools/notion-sync/test.mjs",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "check:secrets": "node tools/check-secrets.mjs",
+    "test:storage-browser": "node tools/test-private-storage.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",
@@ -29,6 +31,9 @@
     "cf": "^1.4.0",
     "typescript": "^5.8.3",
     "vite": "^7.3.8",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

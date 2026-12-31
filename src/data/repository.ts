@@ -160,7 +160,7 @@ export class Repository {
     try {
       await changeState(s => {
         const view = visibleSnapshot(s);
-        if (!view || !s.session || (!navigator.onLine && !offlineSessionValid(s))) {
+        if (!view || !offlineSessionValid(s)) {
           throw new Error('No hay una sesión local válida.');
         }
         const base = view[kind].find(row => row.id === id) ?? null;
