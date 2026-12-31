@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { Timestamp } from 'firebase/firestore';
 
 import {
   findOption,
@@ -55,14 +54,14 @@ describe('Task', () => {
       placeId: 'l1',
       done: true,
       important: true,
-      dueDate: Timestamp.fromDate(due),
+      dueDate: due.toISOString(),
       myDay: '2026-12-23',
       notes: 'nota',
       steps: [
         { title: 'Ir a la panadería', done: false },
         { title: 'Pagar', done: true },
       ],
-      createdAt: Timestamp.fromDate(created),
+      createdAt: created.toISOString(),
       order: 3,
     });
     expect(t.title).toBe('Comprar pan');
@@ -105,7 +104,7 @@ describe('Task', () => {
     expect(taskSortKey(noOrder)).toBe(-created.getTime());
   });
 
-  it('taskToMap convierte fechas a Timestamp y omite order nulo', () => {
+  it('taskToMap convierte fechas a ISO y omite order nulo', () => {
     const t: Task = {
       id: 'x',
       title: 'T',
@@ -123,8 +122,8 @@ describe('Task', () => {
     };
     const map = taskToMap(t);
     expect(map.title).toBe('T');
-    expect(map.createdAt).toEqual(Timestamp.fromDate(created));
-    expect(map.dueDate).toEqual(Timestamp.fromDate(created));
+    expect(map.createdAt).toEqual(created.toISOString());
+    expect(map.dueDate).toEqual(created.toISOString());
     expect(map.steps).toEqual([{ title: 'Paso', done: false }]);
     expect('order' in map).toBe(false);
 
@@ -146,7 +145,7 @@ describe('Project', () => {
   it('lee nombre y fecha de creación', () => {
     const p = projectFromMap('p1', {
       name: 'Casa',
-      createdAt: Timestamp.fromDate(created),
+      createdAt: created.toISOString(),
     });
     expect(p.id).toBe('p1');
     expect(p.name).toBe('Casa');

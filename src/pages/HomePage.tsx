@@ -148,7 +148,7 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
     saveSection(user.uid, sel);
   }, [user.uid, sel]);
 
-  // Suscripciones reactivas a Firestore
+  // Suscripciones a los datos de Cloudflare
   useEffect(() => {
     const unsubTasks = repo.watchTasks(
       (data) => {
