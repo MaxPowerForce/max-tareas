@@ -29,7 +29,7 @@
     "@types/react-dom": "^19.1.0",
     "@vitejs/plugin-react": "^4.7.0",
     "cf": "^1.4.0",
-    "typescript": "^5.8.3",
+    "typescript": "^7.1.2",
     "vite": "^7.3.8",
     "vitest": "^5.1.2"
   },
