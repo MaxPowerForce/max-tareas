@@ -5,9 +5,9 @@ import { createNotionClient } from '../tools/notion-sync/notion.mjs';
 import { runScheduledSync } from './incremental-sync.mjs';
 import { PROPS } from '../tools/notion-sync/config.mjs';
 import { checkNotion } from './notion-check.mjs';
+import { secureResponse } from './security-headers.mjs';
 
-export default {
-  async fetch(request, env) {
+async function serve(request, env) {
     const email = await authenticate(request, env);
     if (!email) return Response.json({ error: 'Acceso denegado.' }, { status: 403 });
     const url = new URL(request.url);
@@ -33,6 +33,11 @@ export default {
       catch { return Response.json({ error: 'No se pudo completar la operación.' }, { status: 500 }); }
     }
     return env.ASSETS.fetch(request);
+}
+
+export default {
+  async fetch(request, env) {
+    return secureResponse(await serve(request, env), request.url);
   },
   async scheduled(_event, env) {
     if (!env.NOTION_TOKEN || !env.NOTION_DATABASE_ID) return;

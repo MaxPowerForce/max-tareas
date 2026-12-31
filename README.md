@@ -53,3 +53,15 @@ Antes de habilitar escrituras, usa la comprobación de solo lectura, revisa los 
 Después de iniciar sesión y cargar los datos, la app guarda una copia local y una cola de cambios en IndexedDB. La compilación genera un trabajador de servicio para abrir la interfaz sin conexión. Al recuperar la conexión, los cambios se envían en orden. Si hay un conflicto, la interfaz permite conservar o descartar el cambio local.
 
 La sesión local tiene una validez máxima de 30 días desde su última verificación. Cerrar sesión borra la copia del dispositivo y solicita confirmación si quedan cambios pendientes. Usa un dispositivo de confianza.
+
+La copia y la cola se cifran con AES-GCM mediante una clave no exportable guardada por el navegador. Esto reduce la exposición al inspeccionar los registros de IndexedDB. El código ejecutado en el mismo origen puede utilizar la clave y un dispositivo comprometido puede acceder a la sesión. Usa también el cifrado del dispositivo y un bloqueo de pantalla.
+
+Al actualizar desde una versión anterior, la app migra los datos locales al abrirse. Si otra pestaña antigua bloquea la actualización de IndexedDB, cierra las demás pestañas de Max Tareas y vuelve a abrir la app. Sincroniza antes los cambios pendientes cuando sea posible.
+
+`npm run test:storage-browser` comprueba la migración, el cifrado y los cambios simultáneos en un navegador local. Puedes indicar su ruta mediante `CHROME_BIN`.
+
+## Seguridad del repositorio
+
+`npm run check:secrets` revisa los archivos rastreados en busca de patrones de credenciales. La CI ejecuta esta comprobación en cada cambio. Activa también la detección de secretos y la protección de subidas en la configuración de seguridad de GitHub para cubrir el historial y los cambios antes de publicarlos. Dependabot propone actualizaciones semanales.
+
+Si una credencial se publica, revócala y sustitúyela en el proveedor. Borrar el archivo del último cambio no elimina las copias del historial. Las claves de cliente de Firebase antiguas deben tener restricciones de API y reglas de acceso adecuadas. Si el proyecto ya no se usa, revisa sus dependencias antes de deshabilitarlas.

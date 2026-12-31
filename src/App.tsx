@@ -87,14 +87,21 @@ export function App() {
       setPending(s.operations.length); setBlocked(!!s.operations[0]?.blocked);
       if (!s.session) setUser(null);
     }).catch(() => {}); };
+    const checkExpiry = () => { void readState().then(s => {
+      if (s.session && !offlineSessionValid(s)) { setUser(null); setError(true); }
+    }).catch(() => {}); };
     const connection = () => setOnline(navigator.onLine);
     const auth = () => setAuthRequired(true);
     update();
+    const expiryCheck = window.setInterval(checkExpiry, 60000);
+    document.addEventListener('visibilitychange', checkExpiry);
     window.addEventListener('cloud-local-state', update);
     window.addEventListener('online', connection);
     window.addEventListener('offline', connection);
     window.addEventListener('cloud-auth-required', auth);
     return () => {
+      window.clearInterval(expiryCheck);
+      document.removeEventListener('visibilitychange', checkExpiry);
       window.removeEventListener('cloud-local-state', update);
       window.removeEventListener('online', connection);
       window.removeEventListener('offline', connection);
@@ -121,7 +128,7 @@ export function App() {
     location.href = '/cdn-cgi/access/logout';
   };
   const login = <a href="/">Volver a iniciar sesión</a>;
-  if (error) return <div className="center-screen"><p>No se pudo verificar el acceso privado. Conéctate para entrar.</p>{login}
+  if (error) return <div className="center-screen"><p>No se pudo verificar el acceso privado. Conéctate para entrar. Si tienes otras pestañas abiertas, ciérralas y vuelve a intentarlo.</p>{login}
     <button onClick={() => {
       if (window.confirm('¿Borrar los datos locales y los cambios pendientes de este dispositivo?')) {
         void forgetDevice().then(() => location.reload());
