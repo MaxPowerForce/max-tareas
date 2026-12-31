@@ -18,6 +18,14 @@ La interfaz consulta la versión de los datos cada minuto mientras está visible
 
 El sincronizador consulta las páginas editadas desde la última pasada correcta, con un solapamiento de dos minutos. Los cambios locales se contrastan con sus páginas de Notion. Cada 24 horas se revisan todas las tareas, incluidos los archivos y borrados que no aparecen en la consulta incremental. También se hace una revisión completa tras un fallo, un cambio de proyectos o de configuración y cuando hay muchas ediciones locales. El estado se guarda en `sync_checkpoint`. Aplica el esquema de esa tabla antes de desplegar esta versión.
 
+## Uso sin conexión
+
+Abre la aplicación privada con internet al menos una vez en cada dispositivo. La interfaz se guarda mediante un trabajador de servicio y los datos y cambios pendientes se guardan en IndexedDB. Después puedes crear, editar y borrar tareas, proyectos y opciones sin conexión. Al volver la conexión con la aplicación abierta, los cambios se envían en orden. Si la cierras, se enviarán al abrirla de nuevo. Si caduca la sesión, inicia sesión otra vez para continuar.
+
+Si un campo cambió también en el servidor, la aplicación pide elegir si conservar el cambio local o descartarlo. Cerrar sesión borra los datos locales y solicita confirmación si quedan cambios pendientes. El acceso local caduca 30 días después de la última verificación en línea. El navegador puede eliminar sus datos si falta espacio o se borra el perfil. Los datos locales no están cifrados por la aplicación. Usa un dispositivo personal protegido y evita borrar los datos del sitio mientras haya cambios pendientes.
+
+La compilación `npm run build:worker` genera `sw.js` junto a los archivos de la interfaz. Publica esos archivos con el Worker. La versión de Pages con Firebase conserva su comportamiento anterior.
+
 ## Probar la interfaz sin una cuenta
 
 Con Node 22.13 o posterior, ejecuta `npm install` y `npm run dev:cloudflare`. Abre la dirección local indicada. Este modo usa SQLite local con datos ficticios y simula la API del Worker. Los datos se guardan en `.cloudflare-local/`, excluido de Git.

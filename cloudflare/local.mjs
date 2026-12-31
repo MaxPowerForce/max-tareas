@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { handleApi } from './api.mjs';
+import { handleApi, handleOfflineOperation } from './api.mjs';
 
 export function createLocalDb(path = resolve('.cloudflare-local/tasks.sqlite')) {
   mkdirSync(resolve('.cloudflare-local'), { recursive: true });
@@ -17,7 +17,7 @@ export function createLocalDb(path = resolve('.cloudflare-local/tasks.sqlite')) 
     run: async () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } }),
     execute: () => /^\s*SELECT\b/i.test(sql)
       ? { results: sqlite.prepare(sql).all(...args) }
-      : sqlite.prepare(sql).run(...args),
+      : { meta: { changes: Number(sqlite.prepare(sql).run(...args).changes) } },
   });
   const db = {
     prepare: (sql) => wrap(sql),
@@ -64,7 +64,9 @@ export function localCloudflare() {
             method, headers: req.headers,
             ...(!['GET', 'HEAD'].includes(method) ? { body: Buffer.concat(chunks) } : {}),
           });
-          const response = await handleApi(request, db, 'usuario@localhost');
+          const response = new URL(request.url).pathname === '/api/offline-operation'
+            ? await handleOfflineOperation(request, db, 'usuario@localhost')
+            : await handleApi(request, db, 'usuario@localhost');
           res.writeHead(response.status, Object.fromEntries(response.headers));
           res.end(Buffer.from(await response.arrayBuffer()));
         } catch { res.statusCode = 500; res.end('Error local'); }

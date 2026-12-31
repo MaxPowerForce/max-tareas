@@ -60,7 +60,9 @@ Comparte el **mismo esquema de Firestore** que la versión Flutter (`users/{uid}
 
 La integración con [Cloudflare Workers y D1](cloudflare/README.md) está en `main`. Ejecuta `npm run dev:cloudflare` para probar la interfaz con datos ficticios. Cloudflare Pages sigue usando Firebase por defecto.
 
-La [aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) está protegida por Cloudflare Access y utiliza D1. La sincronización con Notion se ejecuta cada diez minutos desde Cloudflare. La interfaz comprueba cambios cada minuto mientras está visible y al recuperar el foco. El workflow anterior de GitHub está desactivado. Pages sigue usando Firebase y sus cambios ya no se sincronizan con Notion. Usa la aplicación privada para editar las tareas. La versión de Cloudflare requiere conexión. Consulta la guía para revisar el estado y la recuperación.
+La [aplicación privada](https://max-tareas-cloudflare-test.mariomax55.workers.dev) está protegida por Cloudflare Access y utiliza D1. La sincronización con Notion se ejecuta cada diez minutos desde Cloudflare. La interfaz comprueba cambios cada minuto mientras está visible y al recuperar el foco. El workflow anterior de GitHub carece de horario automático. Pages sigue usando Firebase y sus cambios ya no se sincronizan con Notion. Usa la aplicación privada para editar las tareas.
+
+La aplicación privada guarda tareas y cambios pendientes en el dispositivo para trabajar sin conexión tras la primera entrada en línea. Al recuperar internet envía los cambios cuando la aplicación está abierta. Consulta [la guía de Cloudflare](cloudflare/README.md) para conocer los límites y la recuperación.
 
 El sincronizador consulta principalmente las páginas editadas, con dos minutos de solapamiento. Hace una revisión completa cada 24 horas y después de fallos o cambios de configuración. Los archivos de Notion pueden tardar hasta esa revisión en reflejarse en la app.
 

@@ -1052,3 +1052,12 @@ textarea {
   font-size: 14px;
   box-shadow: var(--shadow-lg);
 }
+.offline-status {
+  position: relative;
+  z-index: 20;
+  padding: 8px 14px;
+  background: #fff1c2;
+  color: #492e00;
+  font-size: 0.9rem;
+}
+.offline-status button, .offline-status a { text-decoration: underline; font: inherit; }

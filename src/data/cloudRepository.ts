@@ -1,7 +1,7 @@
 import { optionFromMap, projectFromMap, taskFromMap, taskSortKey, type OptionItem, type OptionKind, type Project, type Task } from '../types/models';
+import { applyOperation, changeState, notifyState, offlineSessionValid, readState, visibleSnapshot, type Kind, type Operation, type Snapshot } from './offlineStore';
 
-type Row = Record<string, unknown> & { id: string };
-type Snapshot = { tasks: Row[]; projects: Row[]; options: Row[] };
+type Row = Snapshot['tasks'][number];
 type Listener = (snapshot: Snapshot) => void;
 const dates = (row: Row) => ({
   ...row,
@@ -12,49 +12,103 @@ const serialize = (task: Task) => ({
   ...task, id: undefined, createdAt: task.createdAt.toISOString(), dueDate: task.dueDate?.toISOString() ?? null,
 });
 
-// Adaptador para la API privada. Las escrituras se ordenan para conservar cambios consecutivos.
+// Las escrituras se guardan primero en el dispositivo y se envían en orden.
 export class Repository {
   private listeners = new Set<Listener>();
   private timer: ReturnType<typeof setInterval> | null = null;
-  private queue: Promise<void> = Promise.resolve();
-  private pending = 0;
   private loading = false;
-  private refreshRequested = false;
-  private generation = 0;
-  private etag: string | null = null;
-  private snapshot: Snapshot | null = null;
+  private syncing = false;
+  private owner = crypto.randomUUID();
   private errors = new Set<(error: Error) => void>();
 
   constructor(_uid: string) {}
 
+  private async publish() {
+    const state = await readState();
+    const snapshot = visibleSnapshot(state);
+    if (snapshot) this.listeners.forEach(fn => fn(snapshot));
+    window.dispatchEvent(new CustomEvent('cloud-sync-status', {
+      detail: { pending: state.operations.length, blocked: !!state.operations[0]?.blocked },
+    }));
+  }
+
   private async refresh() {
-    if (this.pending || document.visibilityState === 'hidden' || !this.listeners.size) return;
-    if (this.loading) { this.refreshRequested = true; return; }
+    if (document.visibilityState === 'hidden' || !this.listeners.size || this.loading) return;
     this.loading = true;
-    const generation = this.generation;
     try {
+      await this.publish();
+      await this.flush();
+      const state = await readState();
+      if (state.operations.length || !navigator.onLine) return;
       const res = await fetch('/api/snapshot', {
-        cache: 'no-store', headers: this.snapshot && this.etag ? { 'If-None-Match': this.etag } : {},
+        cache: 'no-store', redirect: 'manual',
+        headers: state.server && state.etag ? { 'If-None-Match': state.etag } : {},
       });
-      if (res.status === 304) return;
-      if (!res.ok) throw new Error('No se pudieron cargar las tareas.');
-      const data: Snapshot = await res.json();
-      if (!this.pending && generation === this.generation) {
-        this.snapshot = data;
-        this.etag = res.headers.get('ETag');
-        this.listeners.forEach((fn) => fn(data));
+      if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
+        window.dispatchEvent(new Event('cloud-auth-required')); return;
       }
+      if (res.status !== 304 && (!res.ok || !res.headers.get('content-type')?.includes('application/json'))) return;
+      const data: Snapshot | null = res.status === 304 ? null : await res.json();
+      await changeState(s => {
+        if (s.operations.length || !s.session || (s.revision ?? 0) !== (state.revision ?? 0)) return;
+        s.session.verifiedAt = Date.now();
+        if (data) { s.server = data; s.etag = res.headers.get('ETag'); }
+      });
+      notifyState();
+      await this.publish();
     } catch (error) {
-      this.errors.forEach((fn) => fn(error instanceof Error ? error : new Error('Sin conexión.')));
-    } finally {
-      this.loading = false;
-      if (this.refreshRequested) {
-        this.refreshRequested = false;
-        void this.refresh();
+      const state = await readState().catch(() => null);
+      if (!state?.server) this.errors.forEach(fn => fn(error instanceof Error ? error : new Error('Sin conexión.')));
+    } finally { this.loading = false; }
+  }
+
+  private async flush() {
+    if (this.syncing || !navigator.onLine) return;
+    this.syncing = true;
+    try {
+      const acquired = await changeState(s => {
+        if (s.lease && s.lease.until > Date.now() && s.lease.owner !== this.owner) return false;
+        s.lease = { owner: this.owner, until: Date.now() + 45000 }; return true;
+      });
+      if (!acquired) return;
+      for (;;) {
+        const op = await changeState(s => {
+          if (s.lease?.owner !== this.owner) return null;
+          s.lease.until = Date.now() + 45000;
+          return s.operations[0] ?? null;
+        });
+        if (!op || op.blocked || !navigator.onLine) break;
+        let res: Response;
+        try {
+          res = await fetch('/api/offline-operation', {
+            method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(op), signal: AbortSignal.timeout(20000),
+          });
+        } catch { break; }
+        if (res.type === 'opaqueredirect' || res.status === 401 || res.status === 403) {
+          window.dispatchEvent(new Event('cloud-auth-required')); break;
+        }
+        if (res.status === 409 || (res.status >= 400 && res.status < 500)) {
+          await changeState(s => { if (s.operations[0]?.key === op.key) s.operations[0].blocked = true; });
+          notifyState(); break;
+        }
+        if (!res.ok || !res.headers.get('content-type')?.includes('application/json')) break;
+        await changeState(s => {
+          if (s.operations[0]?.key !== op.key || !s.server) return;
+          s.server = applyOperation(s.server, op);
+          s.operations.shift(); s.etag = null; s.revision = (s.revision ?? 0) + 1;
+        });
+        notifyState();
       }
+    } finally {
+      await changeState(s => { if (s.lease?.owner === this.owner) delete s.lease; });
+      this.syncing = false;
+      await this.publish();
     }
   }
 
+  private onLocal = () => { void this.publish(); };
+  private onOnline = () => { void this.refresh(); };
   private onVisibility = () => {
     if (document.visibilityState === 'hidden') {
       if (this.timer) clearInterval(this.timer);
@@ -77,10 +131,13 @@ export class Repository {
     const first = !this.listeners.size;
     this.listeners.add(fn);
     if (onError) this.errors.add(onError);
-    if (this.snapshot) fn(this.snapshot);
+    if (!first) void this.publish();
     if (first) {
       document.addEventListener('visibilitychange', this.onVisibility);
       window.addEventListener('focus', this.onFocus);
+      window.addEventListener('online', this.onOnline);
+      window.addEventListener('cloud-retry-sync', this.onOnline);
+      window.addEventListener('cloud-local-state', this.onLocal);
       this.startTimer();
       void this.refresh();
     }
@@ -92,28 +149,36 @@ export class Repository {
         this.timer = null;
         document.removeEventListener('visibilitychange', this.onVisibility);
         window.removeEventListener('focus', this.onFocus);
+        window.removeEventListener('online', this.onOnline);
+        window.removeEventListener('cloud-retry-sync', this.onOnline);
+        window.removeEventListener('cloud-local-state', this.onLocal);
       }
     };
   }
 
-  private write(method: string, kind: string, id: string, data?: Record<string, unknown>) {
-    this.generation++;
-    this.pending++;
-    const operation = this.queue.then(async () => {
-      const res = await fetch(`/api/records/${kind}/${id}`, {
-        method, headers: { 'Content-Type': 'application/json' },
-        body: data ? JSON.stringify(data) : undefined,
+  private async write(method: Operation['method'], kind: Kind, id: string, data?: Record<string, unknown>) {
+    try {
+      await changeState(s => {
+        const view = visibleSnapshot(s);
+        if (!view || !s.session || (!navigator.onLine && !offlineSessionValid(s))) {
+          throw new Error('No hay una sesión local válida.');
+        }
+        const base = view[kind].find(row => row.id === id) ?? null;
+        const changes = method === 'PATCH' && data && base
+          ? Object.fromEntries(Object.entries(data).filter(([key, value]) =>
+            JSON.stringify(value ?? null) !== JSON.stringify(base[key] ?? null)))
+          : data;
+        if (method === 'PATCH' && changes && !Object.keys(changes).length) return;
+        s.operations.push({ key: crypto.randomUUID(), method, kind, id, data: changes, base });
+        s.revision = (s.revision ?? 0) + 1;
       });
-      if (!res.ok) throw new Error('No se pudo guardar el cambio. Comprueba la conexión.');
-    });
-    this.queue = operation.catch(() => {});
-    return operation.catch((error: unknown) => {
-      window.dispatchEvent(new CustomEvent('cloud-save-error', { detail: error instanceof Error ? error.message : 'Error al guardar.' }));
+      notifyState();
+      void this.publish();
+      void this.flush().then(() => this.refresh());
+    } catch (error) {
+      window.dispatchEvent(new CustomEvent('cloud-save-error', { detail: 'No se pudo guardar en el dispositivo.' }));
       throw error;
-    }).finally(() => {
-      this.pending--;
-      if (!this.pending) void this.refresh();
-    });
+    }
   }
 
   watchTasks(onData: (tasks: Task[]) => void, onError?: (error: Error) => void) {

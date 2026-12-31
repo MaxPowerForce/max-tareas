@@ -1,5 +1,5 @@
 import { authenticate } from './auth.mjs';
-import { handleApi } from './api.mjs';
+import { handleApi, handleOfflineOperation } from './api.mjs';
 import { createD1Store } from './sync-store.mjs';
 import { createNotionClient } from '../tools/notion-sync/notion.mjs';
 import { runScheduledSync } from './incremental-sync.mjs';
@@ -26,7 +26,10 @@ export default {
       }
     }
     if (new URL(request.url).pathname.startsWith('/api/')) {
-      try { return await handleApi(request, env.DB, email); }
+      try {
+        if (url.pathname === '/api/offline-operation') return await handleOfflineOperation(request, env.DB, email);
+        return await handleApi(request, env.DB, email);
+      }
       catch { return Response.json({ error: 'No se pudo completar la operación.' }, { status: 500 }); }
     }
     return env.ASSETS.fetch(request);

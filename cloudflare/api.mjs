@@ -18,7 +18,7 @@ function validField(key, value) {
 }
 
 // La identidad se verifica antes de llamar a esta función.
-export async function handleApi(request, db, email) {
+export async function handleApi(request, db, email, expectedData = undefined) {
   if (!email || !db) return json({ error: 'Acceso denegado.' }, 403);
   const url = new URL(request.url);
   if (url.pathname === '/api/session' && request.method === 'GET') return json({ uid: 'personal', email });
@@ -50,16 +50,20 @@ export async function handleApi(request, db, email) {
   const [, kind, id] = match;
   if (request.method === 'DELETE') {
     const statements = [];
+    const guard = expectedData === undefined ? '' : ' AND EXISTS (SELECT 1 FROM records WHERE kind = ? AND id = ? AND data = ?)';
+    const guardArgs = expectedData === undefined ? [] : [kind, id, expectedData];
     if (kind === 'projects') statements.push(db.prepare(
-      "UPDATE records SET data = json_set(data, '$.projectId', '') WHERE kind = 'tasks' AND json_extract(data, '$.projectId') = ?",
-    ).bind(id));
+      "UPDATE records SET data = json_set(data, '$.projectId', '') WHERE kind = 'tasks' AND json_extract(data, '$.projectId') = ?" + guard,
+    ).bind(id, ...guardArgs));
     if (kind === 'options') {
       for (const field of ['categoryId', 'placeId']) statements.push(db.prepare(
-        `UPDATE records SET data = json_set(data, '$.${field}', '') WHERE kind = 'tasks' AND json_extract(data, '$.${field}') = ?`,
-      ).bind(id));
+        `UPDATE records SET data = json_set(data, '$.${field}', '') WHERE kind = 'tasks' AND json_extract(data, '$.${field}') = ?` + guard,
+      ).bind(id, ...guardArgs));
     }
-    statements.push(db.prepare('DELETE FROM records WHERE kind = ? AND id = ?').bind(kind, id));
-    await db.batch(statements);
+    statements.push(db.prepare('DELETE FROM records WHERE kind = ? AND id = ?' + (expectedData === undefined ? '' : ' AND data = ?'))
+      .bind(kind, id, ...(expectedData === undefined ? [] : [expectedData])));
+    const results = await db.batch(statements);
+    if (expectedData !== undefined && !results.at(-1).meta.changes) return json({ error: 'Conflicto de cambios.' }, 409);
     return json({ ok: true });
   }
   if (!['PUT', 'PATCH'].includes(request.method)) return json({ error: 'Método no permitido.' }, 405);
@@ -82,9 +86,65 @@ export async function handleApi(request, db, email) {
   } else {
     // json_patch elimina claves nulas, que los lectores interpretan como valores vacíos.
     const stored = kind === 'tasks' ? { ...data, updatedAt: new Date().toISOString() } : data;
-    const result = await db.prepare('UPDATE records SET data = json_patch(data, ?) WHERE kind = ? AND id = ?')
-      .bind(JSON.stringify(stored), kind, id).run();
-    if (!result.meta.changes) return json({ error: 'Registro inexistente.' }, 404);
+    const result = await db.prepare('UPDATE records SET data = json_patch(data, ?) WHERE kind = ? AND id = ?' +
+      (expectedData === undefined ? '' : ' AND data = ?'))
+      .bind(JSON.stringify(stored), kind, id, ...(expectedData === undefined ? [] : [expectedData])).run();
+    if (!result.meta.changes) return json({ error: 'Registro inexistente o modificado.' }, expectedData === undefined ? 404 : 409);
   }
   return json({ ok: true });
+}
+
+const equal = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const comparable = (row) => Object.fromEntries(Object.entries(row || {}).filter(([k]) => !['id', 'updatedAt'].includes(k)));
+
+// Las operaciones pendientes se comparan con la versión que vio el dispositivo.
+export async function handleOfflineOperation(request, db, email) {
+  const url = new URL(request.url);
+  if (!email || !db || request.method !== 'POST' || request.headers.get('Origin') !== url.origin) {
+    return json({ error: 'Acceso denegado.' }, 403);
+  }
+  const text = await request.text();
+  if (text.length > 450000) return json({ error: 'Datos demasiado grandes.' }, 413);
+  let op;
+  try { op = JSON.parse(text); } catch { return json({ error: 'JSON incorrecto.' }, 400); }
+  if (!op || !['PUT', 'PATCH', 'DELETE'].includes(op.method) || !Object.hasOwn(fields, op.kind) ||
+      typeof op.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(op.id) ||
+      (op.method !== 'DELETE' && (!op.data || Array.isArray(op.data) || typeof op.data !== 'object')) ||
+      (op.base !== null && (!op.base || typeof op.base !== 'object' || Array.isArray(op.base)))) {
+    return json({ error: 'Operación incorrecta.' }, 400);
+  }
+  const row = await db.prepare('SELECT data FROM records WHERE kind = ? AND id = ?').bind(op.kind, op.id).first();
+  const current = row ? JSON.parse(row.data) : null;
+  let method = op.method;
+  let data = op.data;
+  if (op.method === 'PUT' && current) {
+    const desired = comparable(op.data);
+    if (equal(comparable(current), desired)) return json({ ok: true });
+    if (!op.overwrite) return json({ error: 'Conflicto de cambios.' }, 409);
+    method = 'PATCH';
+  }
+  if (op.method === 'DELETE' && !current) return json({ ok: true });
+  if (op.method === 'PATCH' && !current) {
+    if (!op.overwrite || !op.base) return json({ error: 'Registro eliminado.' }, 409);
+    method = 'PUT';
+    data = Object.fromEntries(Object.entries({ ...op.base, ...op.data }).filter(([k]) => fields[op.kind].has(k)));
+  }
+  if (current && !op.overwrite) {
+    const base = comparable(op.base);
+    if (op.method === 'PATCH') {
+      const keys = Object.keys(op.data);
+      if (keys.every(k => equal(current[k], op.data[k]))) return json({ ok: true });
+      if (keys.some(k => !equal(current[k], base[k]) && !equal(current[k], op.data[k]))) {
+        return json({ error: 'Conflicto de cambios.' }, 409);
+      }
+    } else {
+      const keys = new Set([...Object.keys(comparable(current)), ...Object.keys(base)]);
+      if ([...keys].some(k => !equal(current[k], base[k]))) return json({ error: 'Conflicto de cambios.' }, 409);
+    }
+  }
+  const target = new Request(url.origin + '/api/records/' + op.kind + '/' + op.id, {
+    method, headers: { Origin: url.origin, 'Content-Type': 'application/json' },
+    ...(method === 'DELETE' ? {} : { body: JSON.stringify(data) }),
+  });
+  return handleApi(target, db, email, current ? row.data : undefined);
 }
