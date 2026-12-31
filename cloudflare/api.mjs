@@ -94,7 +94,20 @@ export async function handleApi(request, db, email, expectedData = undefined) {
   return json({ ok: true });
 }
 
-const equal = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+function equal(a, b) {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (Object.is(left, right)) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  if (Array.isArray(left)) {
+    return left.length === right.length && left.every((item, i) => equal(item, right[i]));
+  }
+  const keysA = Object.keys(left);
+  const keysB = Object.keys(right);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((key) => Object.hasOwn(right, key) && equal(left[key], right[key]));
+}
 const comparable = (row) => Object.fromEntries(Object.entries(row || {}).filter(([k]) => !['id', 'updatedAt'].includes(k)));
 
 // Las operaciones pendientes se comparan con la versión que vio el dispositivo.

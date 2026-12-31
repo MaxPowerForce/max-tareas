@@ -11,6 +11,22 @@ const dates = (row: Row) => ({
 const serialize = (task: Task) => ({
   ...task, id: undefined, createdAt: task.createdAt.toISOString(), dueDate: task.dueDate?.toISOString() ?? null,
 });
+function deepEqual(a: unknown, b: unknown): boolean {
+  const left = a ?? null;
+  const right = b ?? null;
+  if (Object.is(left, right)) return true;
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return left.length === right.length && left.every((item, i) => deepEqual(item, right[i]));
+  }
+  const objA = left as Record<string, unknown>;
+  const objB = right as Record<string, unknown>;
+  const keysA = Object.keys(objA);
+  const keysB = Object.keys(objB);
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((key) => Object.hasOwn(objB, key) && deepEqual(objA[key], objB[key]));
+}
 
 // Las escrituras se guardan primero en el dispositivo y se envían en orden.
 export class Repository {
@@ -28,7 +44,11 @@ export class Repository {
     const snapshot = visibleSnapshot(state);
     if (snapshot) this.listeners.forEach(fn => fn(snapshot));
     window.dispatchEvent(new CustomEvent('cloud-sync-status', {
-      detail: { pending: state.operations.length, blocked: !!state.operations[0]?.blocked },
+      detail: {
+        pending: state.operations.length,
+        blocked: !!state.operations[0]?.blocked,
+        hasSession: !!state.session,
+      },
     }));
   }
 
@@ -166,7 +186,7 @@ export class Repository {
         const base = view[kind].find(row => row.id === id) ?? null;
         const changes = method === 'PATCH' && data && base
           ? Object.fromEntries(Object.entries(data).filter(([key, value]) =>
-            JSON.stringify(value ?? null) !== JSON.stringify(base[key] ?? null)))
+            !deepEqual(value, base[key])))
           : data;
         if (method === 'PATCH' && changes && !Object.keys(changes).length) return;
         s.operations.push({ key: crypto.randomUUID(), method, kind, id, data: changes, base });

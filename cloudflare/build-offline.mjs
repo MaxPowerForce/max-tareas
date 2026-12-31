@@ -20,12 +20,12 @@ const CACHE = 'max-tareas-shell-${version}';
 const FILES = ${JSON.stringify(['/', ...paths])};
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(CACHE);
-  for (const path of FILES) {
+  await Promise.all(FILES.map(async path => {
     const response = await fetch(path, { credentials: 'same-origin', redirect: 'error', cache: 'reload' });
     if (!response.ok || response.type === 'opaque') throw new Error('No se pudo guardar la interfaz.');
     if (path === '/' && !response.headers.get('content-type')?.includes('text/html')) throw new Error('Interfaz incorrecta.');
     await cache.put(path, response);
-  }
+  }));
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', event => event.waitUntil((async () => {

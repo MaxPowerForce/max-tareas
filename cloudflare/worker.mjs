@@ -25,7 +25,7 @@ async function serve(request, env) {
         return Response.json({ error: 'No se pudo completar la prueba de Notion.' }, { status: 500, headers });
       }
     }
-    if (new URL(request.url).pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/api/')) {
       try {
         if (url.pathname === '/api/offline-operation') return await handleOfflineOperation(request, env.DB, email);
         return await handleApi(request, env.DB, email);
@@ -48,22 +48,22 @@ export default {
     ).bind(owner, now + 16 * 60 * 1000, now).run();
     if (!lock.meta.changes) return;
     try {
-    await env.DB.prepare(
-      "INSERT INTO sync_runs (id, started_at, finished_at, status, summary) VALUES (1, ?, NULL, 'running', NULL) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, finished_at = NULL, status = 'running', summary = NULL",
-    ).bind(new Date(now).toISOString()).run();
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: env.TZ_NAME || 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-    }).formatToParts(new Date());
-    const part = (type) => parts.find((p) => p.type === type).value;
-    const today = `${part('year')}-${part('month')}-${part('day')}`;
-    const notion = createNotionClient({
-      token: env.NOTION_TOKEN, databaseId: env.NOTION_DATABASE_ID,
-      dataSourceId: env.NOTION_DATA_SOURCE_ID || undefined, props: PROPS,
-    });
-    const result = await runScheduledSync({
-      db: env.DB, notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true',
-      sourceId: `${env.NOTION_DATABASE_ID}:${env.NOTION_DATA_SOURCE_ID || ''}`, started: now,
-    });
+      await env.DB.prepare(
+        "INSERT INTO sync_runs (id, started_at, finished_at, status, summary) VALUES (1, ?, NULL, 'running', NULL) ON CONFLICT(id) DO UPDATE SET started_at = excluded.started_at, finished_at = NULL, status = 'running', summary = NULL",
+      ).bind(new Date(now).toISOString()).run();
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: env.TZ_NAME || 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+      }).formatToParts(new Date());
+      const part = (type) => parts.find((p) => p.type === type).value;
+      const today = `${part('year')}-${part('month')}-${part('day')}`;
+      const notion = createNotionClient({
+        token: env.NOTION_TOKEN, databaseId: env.NOTION_DATABASE_ID,
+        dataSourceId: env.NOTION_DATA_SOURCE_ID || undefined, props: PROPS,
+      });
+      const result = await runScheduledSync({
+        db: env.DB, notion, store: createD1Store(env.DB), today, live: env.NOTION_LIVE === 'true',
+        sourceId: `${env.NOTION_DATABASE_ID}:${env.NOTION_DATA_SOURCE_ID || ''}`, started: now,
+      });
       const summary = {
         mode: result.mode,
         unchanged: result.ops.unchanged, merges: result.ops.merges.length,

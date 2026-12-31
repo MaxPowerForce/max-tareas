@@ -32,6 +32,7 @@ interface TaskDetailProps {
   repo: Repository;
   embedded: boolean;
   onClose: () => void;
+  onError?: () => void;
 }
 
 /**
@@ -46,6 +47,7 @@ export function TaskDetail({
   repo,
   embedded,
   onClose,
+  onError,
 }: TaskDetailProps) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes);
@@ -92,8 +94,8 @@ export function TaskDetail({
       notes: notesRef.current,
     };
     taskRef.current = updated;
-    repo.updateTask(updated).catch(() => {});
-  }, [repo]);
+    repo.updateTask(updated).catch(() => onError?.());
+  }, [repo, onError]);
 
   // Guarda lo pendiente al desmontar / cambiar de tarea.
   useEffect(() => {
@@ -137,7 +139,7 @@ export function TaskDetail({
   const handleDelete = () => {
     deletedRef.current = true;
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    repo.deleteTask(task.id).catch(() => {});
+    repo.deleteTask(task.id).catch(() => onError?.());
     setConfirmDelete(false);
     onClose();
   };

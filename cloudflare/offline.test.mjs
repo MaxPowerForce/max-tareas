@@ -44,3 +44,27 @@ test('borrar proyecto pendiente limpia referencias solo si coincide la versión'
     assert.equal(JSON.parse(task.data).projectId, '');
   } finally { db.close(); }
 });
+
+test('cola offline: ignora el orden de las claves al comparar versiones', async () => {
+  const db = createLocalDb(':memory:');
+  await db.prepare('DELETE FROM records').run();
+  await db.prepare('INSERT INTO records (kind, id, data) VALUES (?, ?, ?)')
+    .bind('tasks', 't1', JSON.stringify({ title: 'Tarea', steps: [{ done: false, title: 'Paso' }] }))
+    .run();
+  const res = await handleOfflineOperation(new Request('http://localhost/api/offline-operation', {
+    method: 'POST',
+    headers: { Origin: 'http://localhost', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      method: 'PATCH',
+      kind: 'tasks',
+      id: 't1',
+      base: { id: 't1', title: 'Tarea', steps: [{ title: 'Paso', done: false }] },
+      data: { title: 'Tarea editada', steps: [{ title: 'Paso', done: true }] },
+    }),
+  }), db, 'test@example.com');
+  try {
+    assert.equal(res.status, 200);
+    const row = await db.prepare("SELECT data FROM records WHERE kind = 'tasks' AND id = 't1'").first();
+    assert.equal(JSON.parse(row.data).title, 'Tarea editada');
+  } finally { db.close(); }
+});

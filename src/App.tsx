@@ -87,6 +87,13 @@ export function App() {
       setPending(s.operations.length); setBlocked(!!s.operations[0]?.blocked);
       if (!s.session) setUser(null);
     }).catch(() => {}); };
+    const updateFromStatus = (event: Event) => {
+      const detail = (event as CustomEvent<{ pending: number; blocked: boolean; hasSession: boolean }>).detail;
+      if (!detail) return;
+      setPending(detail.pending);
+      setBlocked(detail.blocked);
+      if (!detail.hasSession) setUser(null);
+    };
     const checkExpiry = () => { void readState().then(s => {
       if (s.session && !offlineSessionValid(s)) { setUser(null); setError(true); }
     }).catch(() => {}); };
@@ -95,14 +102,14 @@ export function App() {
     update();
     const expiryCheck = window.setInterval(checkExpiry, 60000);
     document.addEventListener('visibilitychange', checkExpiry);
-    window.addEventListener('cloud-local-state', update);
+    window.addEventListener('cloud-sync-status', updateFromStatus);
     window.addEventListener('online', connection);
     window.addEventListener('offline', connection);
     window.addEventListener('cloud-auth-required', auth);
     return () => {
       window.clearInterval(expiryCheck);
       document.removeEventListener('visibilitychange', checkExpiry);
-      window.removeEventListener('cloud-local-state', update);
+      window.removeEventListener('cloud-sync-status', updateFromStatus);
       window.removeEventListener('online', connection);
       window.removeEventListener('offline', connection);
       window.removeEventListener('cloud-auth-required', auth);

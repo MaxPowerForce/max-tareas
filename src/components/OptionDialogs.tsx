@@ -3,7 +3,7 @@ import { Check, Pencil, Plus } from 'lucide-react';
 
 import type { Repository } from '../data/repository';
 import type { OptionItem, OptionKind } from '../types/models';
-import { kPalette } from '../utils/utils';
+import { argbToCss, kPalette } from '../utils/utils';
 import { ConfirmDialog } from './ConfirmDialog';
 import { OptionChip } from './OptionChip';
 
@@ -102,9 +102,7 @@ export function EditOptionDialog({
                 title={entry.name}
                 className={`swatch${color === entry.argb ? ' selected' : ''}`}
                 style={{
-                  backgroundColor: `#${(entry.argb & 0xffffff)
-                    .toString(16)
-                    .padStart(6, '0')}`,
+                  backgroundColor: argbToCss(entry.argb),
                 }}
                 onClick={() => setColor(entry.argb)}
               />

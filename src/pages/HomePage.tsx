@@ -8,32 +8,28 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  Check,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
   FilterX,
-  Folder,
-  GripVertical,
-  ListTodo,
-  LogOut,
   Menu,
-  MoreVertical,
   Plus,
   Search,
-  Star,
-  Sun,
-  UserCircle,
   X,
 } from 'lucide-react';
 
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { OptionChip } from '../components/OptionChip';
+import {
+  FilterMenuPopover,
+  ProjectMenuPopover,
+  type FilterMenuState,
+  type ProjectMenuState,
+} from '../components/HomeMenus';
 import { OptionPickerDialog } from '../components/OptionDialogs';
+import { Sidebar, type SectionCounts } from '../components/Sidebar';
+import { TaskRow } from '../components/TaskRow';
 import { TextPromptDialog } from '../components/TextPromptDialog';
 import { Repository } from '../data/repository';
 import {
-  findOption,
   taskSortKey,
   type OptionItem,
   type OptionKind,
@@ -49,16 +45,6 @@ interface HomePageProps {
   user: { uid: string; email: string | null };
   onSignOut: () => void;
   onCheckNotion?: () => void;
-}
-
-interface FilterMenuState {
-  kind: 'category' | 'place' | 'project';
-  rect: DOMRect;
-}
-
-interface ProjectMenuState {
-  project: Project;
-  rect: DOMRect;
 }
 
 const SIDEBAR_WIDTH = 260;
@@ -129,8 +115,13 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
   const [deletingProject, setDeletingProject] = useState<Project | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
 
+  const handleSaveError = () => {
+    // repository.ts emite 'cloud-save-error' al fallar un guardado local.
+  };
+
   useEffect(() => {
-    const showSaveError = (event: Event) => setSnackbar((event as CustomEvent<string>).detail);
+    const showSaveError = (event: Event) =>
+      setSnackbar((event as CustomEvent<string>).detail);
     window.addEventListener('cloud-save-error', showSaveError);
     return () => window.removeEventListener('cloud-save-error', showSaveError);
   }, []);
@@ -200,6 +191,50 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
     };
   }, [filterMenu, projectMenu]);
 
+  // Índices y contadores en una sola pasada para evitar búsquedas O(N·M).
+  const optionById = useMemo(() => {
+    const map = new Map<string, OptionItem>();
+    for (const o of options) map.set(o.id, o);
+    return map;
+  }, [options]);
+
+  const projectById = useMemo(() => {
+    const map = new Map<string, Project>();
+    for (const p of projects) map.set(p.id, p);
+    return map;
+  }, [projects]);
+
+  const { cats, places } = useMemo(() => {
+    const nextCats: OptionItem[] = [];
+    const nextPlaces: OptionItem[] = [];
+    for (const o of options) {
+      if (o.kind === 'category') nextCats.push(o);
+      else nextPlaces.push(o);
+    }
+    return { cats: nextCats, places: nextPlaces };
+  }, [options]);
+
+  const counts = useMemo<SectionCounts>(() => {
+    const projectCounts = new Map<string, number>();
+    let myday = 0;
+    let important = 0;
+    let pending = 0;
+    let done = 0;
+    for (const t of tasks) {
+      if (t.done) {
+        done += 1;
+        continue;
+      }
+      pending += 1;
+      if (isInMyDay(t)) myday += 1;
+      if (t.important) important += 1;
+      if (t.projectId) {
+        projectCounts.set(t.projectId, (projectCounts.get(t.projectId) ?? 0) + 1);
+      }
+    }
+    return { myday, important, tasks: pending, done, projects: projectCounts };
+  }, [tasks]);
+
   const wide = windowWidth >= 800;
   const inline = windowWidth >= 1000;
   const openTask = openId ? tasks.find((t) => t.id === openId) ?? null : null;
@@ -211,16 +246,12 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
   const compact = listWidth < 640;
 
   const inProject = sel.startsWith('project:');
-  const cats = options.filter((o) => o.kind === 'category');
-  const places = options.filter((o) => o.kind === 'place');
 
   const valid = (f: string, exists: boolean) =>
     f === '*' || f === '-' || exists ? f : '*';
-  const fCat = valid(fCategory, findOption(cats, fCategory) !== null);
-  const fPlc = valid(fPlace, findOption(places, fPlace) !== null);
-  const fPrj = inProject
-    ? '*'
-    : valid(fProject, projects.some((p) => p.id === fProject));
+  const fCat = valid(fCategory, optionById.get(fCategory)?.kind === 'category');
+  const fPlc = valid(fPlace, optionById.get(fPlace)?.kind === 'place');
+  const fPrj = inProject ? '*' : valid(fProject, projectById.has(fProject));
 
   const matchFilter = (f: string, v: string) =>
     f === '*' || (f === '-' ? v === '' : v === f);
@@ -249,10 +280,8 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
         return 'Tareas';
       case 'done':
         return 'Completadas';
-      default: {
-        const id = sel.slice(8);
-        return projects.find((p) => p.id === id)?.name ?? 'Proyecto';
-      }
+      default:
+        return projectById.get(sel.slice(8))?.name ?? 'Proyecto';
     }
   })();
 
@@ -327,17 +356,27 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
     const ti = rest.findIndex((t) => t.id === target.id);
     if (ti < 0) return;
     const after = from >= 0 && from < to;
-    let newOrder: number;
+    let a: number;
+    let b: number;
     if (after) {
-      const a = taskSortKey(rest[ti]);
-      const b = ti + 1 < rest.length ? taskSortKey(rest[ti + 1]) : a + 1024;
-      newOrder = (a + b) / 2;
+      a = taskSortKey(rest[ti]);
+      b = ti + 1 < rest.length ? taskSortKey(rest[ti + 1]) : a + 1024;
     } else {
-      const b = taskSortKey(rest[ti]);
-      const a = ti > 0 ? taskSortKey(rest[ti - 1]) : b - 1024;
-      newOrder = (a + b) / 2;
+      b = taskSortKey(rest[ti]);
+      a = ti > 0 ? taskSortKey(rest[ti - 1]) : b - 1024;
     }
-    repo.patchTask(dragged.id, { order: newOrder }).catch(() => {});
+    if (Math.abs(b - a) < 1e-6) {
+      const insertAt = after ? ti + 1 : ti;
+      const reordered = [...rest.slice(0, insertAt), dragged, ...rest.slice(insertAt)];
+      reordered.forEach((item, index) => {
+        const nextOrder = index * 1024;
+        if (item.order !== nextOrder) {
+          repo.patchTask(item.id, { order: nextOrder }).catch(handleSaveError);
+        }
+      });
+      return;
+    }
+    repo.patchTask(dragged.id, { order: (a + b) / 2 }).catch(handleSaveError);
   };
 
   const onTaskDragStart = (e: DragEvent, t: Task) => {
@@ -358,180 +397,48 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
     return tasks.find((t) => t.id === id) ?? null;
   };
 
-  const sidebarDropProps = (
-    key: string,
-    onDropTask: (t: Task) => void,
-  ) => ({
-    onDragOver: (e: DragEvent) => {
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'move';
-      if (sidebarDropKey !== key) setSidebarDropKey(key);
-    },
-    onDragLeave: () => {
-      if (sidebarDropKey === key) setSidebarDropKey(null);
-    },
-    onDrop: (e: DragEvent) => {
-      e.preventDefault();
-      setSidebarDropKey(null);
-      const t = getDraggedTask(e);
-      if (t) onDropTask(t);
-    },
-  });
-
   // -------------------------------------------------------------- Sidebar
 
   const sidebarContent = (
-    <aside className="sidebar">
-      <div className="sidebar-scroll">
-        <button
-          type="button"
-          className={`nav-item${sel === 'myday' ? ' active' : ''}${
-            sidebarDropKey === 'myday' ? ' drop-hover' : ''
-          }`}
-          onClick={() => selectSection('myday')}
-          {...sidebarDropProps('myday', (t) =>
-            repo
-              .patchTask(t.id, { myDay: dayKey(new Date()) })
-              .catch(() => {}),
-          )}
-        >
-          <Sun size={20} />
-          <span className="nav-item-label">Mi día</span>
-          {filterFor('myday', tasks).length > 0 && (
-            <span className="nav-count">{filterFor('myday', tasks).length}</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item${sel === 'important' ? ' active' : ''}${
-            sidebarDropKey === 'important' ? ' drop-hover' : ''
-          }`}
-          onClick={() => selectSection('important')}
-          {...sidebarDropProps('important', (t) =>
-            repo.patchTask(t.id, { important: true }).catch(() => {}),
-          )}
-        >
-          <Star size={20} />
-          <span className="nav-item-label">Importante</span>
-          {filterFor('important', tasks).length > 0 && (
-            <span className="nav-count">
-              {filterFor('important', tasks).length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item${sel === 'tasks' ? ' active' : ''}`}
-          onClick={() => selectSection('tasks')}
-        >
-          <ListTodo size={20} />
-          <span className="nav-item-label">Tareas</span>
-          {filterFor('tasks', tasks).length > 0 && (
-            <span className="nav-count">{filterFor('tasks', tasks).length}</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item${sel === 'done' ? ' active' : ''}`}
-          onClick={() => selectSection('done')}
-        >
-          <CheckCircle2 size={20} />
-          <span className="nav-item-label">Completadas</span>
-          {filterFor('done', tasks).length > 0 && (
-            <span className="nav-count">{filterFor('done', tasks).length}</span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          className={`nav-item${inProject ? ' active' : ''}`}
-          onClick={() => setProjectsOpen((v) => !v)}
-        >
-          <Folder size={20} />
-          <span className="nav-item-label">Proyectos</span>
-          {projectsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
-
-        {projectsOpen && (
-          <>
-            {projects.map((p) => {
-              const pKey = `project:${p.id}`;
-              const count = tasks.filter(
-                (t) => !t.done && t.projectId === p.id,
-              ).length;
-              return (
-                <div
-                  key={p.id}
-                  className={`project-row${sel === pKey ? ' active' : ''}${
-                    sidebarDropKey === pKey ? ' drop-hover' : ''
-                  }`}
-                  onClick={() => selectSection(pKey)}
-                  {...sidebarDropProps(pKey, (t) =>
-                    repo.patchTask(t.id, { projectId: p.id }).catch(() => {}),
-                  )}
-                >
-                  <span className="project-row-name">{p.name}</span>
-                  {count > 0 && <span className="nav-count">{count}</span>}
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    title="Opciones del proyecto"
-                    aria-label={`Opciones de ${p.name}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFilterMenu(null);
-                      setProjectMenu({
-                        project: p,
-                        rect: e.currentTarget.getBoundingClientRect(),
-                      });
-                    }}
-                  >
-                    <MoreVertical size={16} />
-                  </button>
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              className="nav-item project-add"
-              onClick={() => setNewProjectOpen(true)}
-            >
-              <Plus size={18} />
-              <span className="nav-item-label">Nuevo proyecto</span>
-            </button>
-          </>
-        )}
-      </div>
-
-      {onCheckNotion && (
-        <button type="button" className="nav-item" onClick={onCheckNotion}>
-          <CheckCircle2 size={20} />
-          <span className="nav-item-label">Comprobar Notion</span>
-        </button>
-      )}
-      <div className="sidebar-footer">
-        <UserCircle size={20} color="var(--text-muted)" />
-        <span className="sidebar-email">{user.email ?? 'Usuario'}</span>
-        <button
-          type="button"
-          className="icon-btn"
-          title="Cerrar sesión"
-          aria-label="Cerrar sesión"
-          onClick={onSignOut}
-        >
-          <LogOut size={18} />
-        </button>
-      </div>
-    </aside>
+    <Sidebar
+      sel={sel}
+      inProject={inProject}
+      projects={projects}
+      projectsOpen={projectsOpen}
+      counts={counts}
+      sidebarDropKey={sidebarDropKey}
+      userEmail={user.email}
+      onSelectSection={selectSection}
+      onToggleProjects={() => setProjectsOpen((v) => !v)}
+      onNewProject={() => setNewProjectOpen(true)}
+      onOpenProjectMenu={(project, rect) => {
+        setFilterMenu(null);
+        setProjectMenu({ project, rect });
+      }}
+      onDropOnMyDay={(t) =>
+        repo.patchTask(t.id, { myDay: dayKey(new Date()) }).catch(handleSaveError)
+      }
+      onDropOnImportant={(t) =>
+        repo.patchTask(t.id, { important: true }).catch(handleSaveError)
+      }
+      onDropOnProject={(t, projectId) =>
+        repo.patchTask(t.id, { projectId }).catch(handleSaveError)
+      }
+      onDragKeyChange={setSidebarDropKey}
+      getDraggedTask={getDraggedTask}
+      onCheckNotion={onCheckNotion}
+      onSignOut={onSignOut}
+    />
   );
 
   // -------------------------------------------------------------- Filters
 
-  const labelOf = (f: string, allLabel: string, noneLabel: string, name?: string) =>
-    f === '*' ? allLabel : f === '-' ? noneLabel : name ?? allLabel;
+  const labelOf = (
+    f: string,
+    allLabel: string,
+    noneLabel: string,
+    name?: string,
+  ) => (f === '*' ? allLabel : f === '-' ? noneLabel : name ?? allLabel);
 
   const renderFilterButton = (
     kind: 'category' | 'place' | 'project',
@@ -594,23 +501,6 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
     body = (
       <div className="task-list">
         {visible.map((t) => {
-          const inMyDay = isInMyDay(t);
-          const cat = findOption(options, t.categoryId);
-          const place = findOption(options, t.placeId);
-          const isOpen = inline && openId === t.id;
-
-          const metaParts: string[] = [];
-          if (t.projectId && sel !== `project:${t.projectId}`) {
-            const p = projects.find((x) => x.id === t.projectId);
-            if (p) metaParts.push(p.name);
-          }
-          if (t.steps.length > 0) {
-            const doneSteps = t.steps.filter((s) => s.done).length;
-            metaParts.push(`${doneSteps} de ${t.steps.length}`);
-          }
-          if (compact && inMyDay && sel !== 'myday') metaParts.push('Mi día');
-          if (t.notes) metaParts.push('Nota');
-
           const isDropHere = dropTarget?.id === t.id;
           const dropClass = isDropHere
             ? dropTarget.after
@@ -619,163 +509,56 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
             : '';
 
           return (
-            <div
+            <TaskRow
               key={t.id}
-              draggable
-              className={`task-row${isOpen ? ' selected' : ''}${
-                draggedId === t.id ? ' dragging' : ''
-              }${dropClass}`}
-              onDragStart={(e) => onTaskDragStart(e, t)}
+              task={t}
+              sel={sel}
+              compact={compact}
+              isOpen={inline && openId === t.id}
+              isDragging={draggedId === t.id}
+              dropClass={dropClass}
+              category={t.categoryId ? optionById.get(t.categoryId) ?? null : null}
+              place={t.placeId ? optionById.get(t.placeId) ?? null : null}
+              project={t.projectId ? projectById.get(t.projectId) ?? null : null}
+              onOpen={setOpenId}
+              onToggleDone={(task) =>
+                repo.patchTask(task.id, { done: !task.done }).catch(handleSaveError)
+              }
+              onToggleMyDay={(task, inMyDay) =>
+                repo
+                  .patchTask(task.id, {
+                    myDay: inMyDay ? null : dayKey(new Date()),
+                  })
+                  .catch(handleSaveError)
+              }
+              onToggleImportant={(task) =>
+                repo
+                  .patchTask(task.id, { important: !task.important })
+                  .catch(handleSaveError)
+              }
+              onPickOption={(task, kind) => setPickingCell({ task, kind })}
+              onDragStart={onTaskDragStart}
               onDragEnd={onTaskDragEnd}
-              onDragOver={(e) => {
-                if (draggedId === t.id) return;
+              onDragOver={(e, task) => {
+                if (draggedId === task.id) return;
                 e.preventDefault();
                 const from = visible.findIndex((x) => x.id === draggedId);
-                const to = visible.findIndex((x) => x.id === t.id);
+                const to = visible.findIndex((x) => x.id === task.id);
                 const after = from >= 0 && from < to;
-                if (dropTarget?.id !== t.id || dropTarget.after !== after) {
-                  setDropTarget({ id: t.id, after });
+                if (dropTarget?.id !== task.id || dropTarget.after !== after) {
+                  setDropTarget({ id: task.id, after });
                 }
               }}
-              onDragLeave={() => {
-                if (dropTarget?.id === t.id) setDropTarget(null);
+              onDragLeave={(task) => {
+                if (dropTarget?.id === task.id) setDropTarget(null);
               }}
-              onDrop={(e) => {
+              onDrop={(e, task) => {
                 e.preventDefault();
                 setDropTarget(null);
                 const dragged = getDraggedTask(e);
-                if (dragged) handleReorder(dragged, t);
+                if (dragged) handleReorder(dragged, task);
               }}
-            >
-              {!compact && (
-                <div className="drag-handle" aria-hidden="true">
-                  <GripVertical size={15} />
-                </div>
-              )}
-
-              <div className="check-col">
-                <button
-                  type="button"
-                  className={`circle-check${t.done ? ' checked' : ''}`}
-                  aria-label={
-                    t.done ? 'Marcar como pendiente' : 'Marcar como completada'
-                  }
-                  onClick={() =>
-                    repo.patchTask(t.id, { done: !t.done }).catch(() => {})
-                  }
-                >
-                  {t.done && <Check size={13} strokeWidth={3} />}
-                </button>
-              </div>
-
-              <div
-                className="task-main-col"
-                onClick={() => setOpenId(t.id)}
-              >
-                <div className={`task-title${t.done ? ' done' : ''}`}>
-                  {t.title}
-                </div>
-                {metaParts.length > 0 && (
-                  <div className="task-meta">{metaParts.join('  ·  ')}</div>
-                )}
-                {compact && (cat || place) && (
-                  <div className="chips-below">
-                    {cat && (
-                      <button
-                        type="button"
-                        className="option-chip-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPickingCell({ task: t, kind: 'category' });
-                        }}
-                      >
-                        <OptionChip option={cat} />
-                      </button>
-                    )}
-                    {place && (
-                      <button
-                        type="button"
-                        className="option-chip-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setPickingCell({ task: t, kind: 'place' });
-                        }}
-                      >
-                        <OptionChip option={place} />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {!compact && (
-                <>
-                  <div
-                    className="option-col"
-                    onClick={() =>
-                      setPickingCell({ task: t, kind: 'category' })
-                    }
-                  >
-                    {cat ? (
-                      <OptionChip option={cat} />
-                    ) : (
-                      <Plus size={16} className="cell-plus" />
-                    )}
-                  </div>
-                  <div
-                    className="option-col"
-                    onClick={() => setPickingCell({ task: t, kind: 'place' })}
-                  >
-                    {place ? (
-                      <OptionChip option={place} />
-                    ) : (
-                      <Plus size={16} className="cell-plus" />
-                    )}
-                  </div>
-                </>
-              )}
-
-              <div className="actions-col">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title={inMyDay ? 'Quitar de Mi día' : 'Añadir a Mi día'}
-                  aria-label={inMyDay ? 'Quitar de Mi día' : 'Añadir a Mi día'}
-                  aria-pressed={inMyDay}
-                  onClick={() =>
-                    repo
-                      .patchTask(t.id, {
-                        myDay: inMyDay ? null : dayKey(new Date()),
-                      })
-                      .catch(() => {})
-                  }
-                >
-                  <Sun
-                    size={18}
-                    color={inMyDay ? 'var(--sun)' : 'currentColor'}
-                    fill={inMyDay ? 'var(--sun)' : 'none'}
-                  />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="Importante"
-                  aria-label="Importante"
-                  aria-pressed={t.important}
-                  onClick={() =>
-                    repo
-                      .patchTask(t.id, { important: !t.important })
-                      .catch(() => {})
-                  }
-                >
-                  <Star
-                    size={18}
-                    color={t.important ? 'var(--star)' : 'currentColor'}
-                    fill={t.important ? 'var(--star)' : 'none'}
-                  />
-                </button>
-              </div>
-            </div>
+            />
           );
         })}
       </div>
@@ -843,35 +626,20 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
             {renderFilterButton(
               'category',
               'Categoría',
-              labelOf(
-                fCat,
-                'Todas',
-                'Sin categoría',
-                findOption(cats, fCat)?.name,
-              ),
+              labelOf(fCat, 'Todas', 'Sin categoría', optionById.get(fCat)?.name),
               fCat !== '*',
             )}
             {renderFilterButton(
               'place',
               'Lugar',
-              labelOf(
-                fPlc,
-                'Todos',
-                'Sin lugar',
-                findOption(places, fPlc)?.name,
-              ),
+              labelOf(fPlc, 'Todos', 'Sin lugar', optionById.get(fPlc)?.name),
               fPlc !== '*',
             )}
             {!inProject &&
               renderFilterButton(
                 'project',
                 'Proyecto',
-                labelOf(
-                  fPrj,
-                  'Todos',
-                  'Sin proyecto',
-                  projects.find((p) => p.id === fPrj)?.name,
-                ),
+                labelOf(fPrj, 'Todos', 'Sin proyecto', projectById.get(fPrj)?.name),
                 fPrj !== '*',
               )}
             {hasFilters &&
@@ -932,20 +700,15 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
             repo={repo}
             embedded
             onClose={() => setOpenId(null)}
+            onError={handleSaveError}
           />
         )}
       </div>
 
       {/* Drawer móvil */}
       {!wide && drawerOpen && (
-        <div
-          className="drawer-backdrop"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <div
-            className="drawer-panel"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)}>
+          <div className="drawer-panel" onClick={(e) => e.stopPropagation()}>
             {sidebarContent}
           </div>
         </div>
@@ -961,123 +724,39 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
           repo={repo}
           embedded={false}
           onClose={() => setOpenId(null)}
+          onError={handleSaveError}
         />
       )}
 
       {/* Menú flotante de filtros */}
       {filterMenu && (
-        <div
-          className="menu-popover"
-          style={{
-            top: Math.min(filterMenu.rect.bottom + 4, window.innerHeight - 260),
-            left: Math.min(filterMenu.rect.left, window.innerWidth - 220),
+        <FilterMenuPopover
+          menu={filterMenu}
+          cats={cats}
+          places={places}
+          projects={projects}
+          onSelect={(kind, value) => {
+            if (kind === 'category') setFCategory(value);
+            else if (kind === 'place') setFPlace(value);
+            else setFProject(value);
+            setFilterMenu(null);
           }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {(() => {
-            const isCat = filterMenu.kind === 'category';
-            const isPlc = filterMenu.kind === 'place';
-            const setValue = (v: string) => {
-              if (isCat) setFCategory(v);
-              else if (isPlc) setFPlace(v);
-              else setFProject(v);
-              setFilterMenu(null);
-            };
-            return (
-              <>
-                <button
-                  type="button"
-                  className="menu-item"
-                  onClick={() => setValue('*')}
-                >
-                  {isCat ? 'Todas' : 'Todos'}
-                </button>
-                <button
-                  type="button"
-                  className="menu-item"
-                  onClick={() => setValue('-')}
-                >
-                  {isCat
-                    ? 'Sin categoría'
-                    : isPlc
-                      ? 'Sin lugar'
-                      : 'Sin proyecto'}
-                </button>
-                <div className="menu-divider" />
-                {isCat &&
-                  cats.map((o) => (
-                    <button
-                      key={o.id}
-                      type="button"
-                      className="menu-item"
-                      onClick={() => setValue(o.id)}
-                    >
-                      <OptionChip option={o} />
-                    </button>
-                  ))}
-                {isPlc &&
-                  places.map((o) => (
-                    <button
-                      key={o.id}
-                      type="button"
-                      className="menu-item"
-                      onClick={() => setValue(o.id)}
-                    >
-                      <OptionChip option={o} />
-                    </button>
-                  ))}
-                {filterMenu.kind === 'project' &&
-                  projects.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className="menu-item"
-                      onClick={() => setValue(p.id)}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-              </>
-            );
-          })()}
-        </div>
+        />
       )}
 
       {/* Menú contextual de proyecto */}
       {projectMenu && (
-        <div
-          className="menu-popover"
-          style={{
-            top: Math.min(
-              projectMenu.rect.bottom + 4,
-              window.innerHeight - 120,
-            ),
-            left: Math.min(projectMenu.rect.left, window.innerWidth - 200),
+        <ProjectMenuPopover
+          menu={projectMenu}
+          onRename={(project) => {
+            setRenamingProject(project);
+            setProjectMenu(null);
           }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="menu-item"
-            onClick={() => {
-              setRenamingProject(projectMenu.project);
-              setProjectMenu(null);
-            }}
-          >
-            Renombrar
-          </button>
-          <button
-            type="button"
-            className="menu-item"
-            style={{ color: 'var(--error)' }}
-            onClick={() => {
-              setDeletingProject(projectMenu.project);
-              setProjectMenu(null);
-            }}
-          >
-            Eliminar proyecto
-          </button>
-        </div>
+          onDelete={(project) => {
+            setDeletingProject(project);
+            setProjectMenu(null);
+          }}
+        />
       )}
 
       {/* Selector de categoría/lugar en la tabla */}
@@ -1097,7 +776,7 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
               pickingCell.kind === 'category' ? 'categoryId' : 'placeId';
             repo
               .patchTask(pickingCell.task.id, { [field]: id })
-              .catch(() => {});
+              .catch(handleSaveError);
             setPickingCell(null);
           }}
         />
@@ -1124,7 +803,7 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
           title="Renombrar proyecto"
           initial={renamingProject.name}
           onSubmit={(name) => {
-            repo.renameProject(renamingProject.id, name).catch(() => {});
+            repo.renameProject(renamingProject.id, name).catch(handleSaveError);
             setRenamingProject(null);
           }}
           onCancel={() => setRenamingProject(null)}
@@ -1137,7 +816,7 @@ export function HomePage({ user, onSignOut, onCheckNotion }: HomePageProps) {
           message={`Se borrará "${deletingProject.name}". Sus tareas no se borran: pasarán a no tener proyecto.`}
           onConfirm={() => {
             if (sel === `project:${deletingProject.id}`) setSel('tasks');
-            repo.deleteProject(deletingProject.id).catch(() => {});
+            repo.deleteProject(deletingProject.id).catch(handleSaveError);
             setDeletingProject(null);
           }}
           onCancel={() => setDeletingProject(null)}

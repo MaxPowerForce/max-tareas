@@ -57,12 +57,8 @@ export function argbToCss(argb: number): string {
 
 /** Minúsculas y sin tildes, para buscar sin importar acentos ("canción" = "cancion"). */
 export function norm(s: string): string {
-  const from = 'áàäâéèëêíìïîóòöôúùüûñ';
-  const to = 'aaaaeeeeiiiioooouuuun';
-  let out = '';
-  for (const ch of s.toLowerCase()) {
-    const i = from.indexOf(ch);
-    out += i >= 0 ? to[i] : ch;
-  }
-  return out;
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 }
