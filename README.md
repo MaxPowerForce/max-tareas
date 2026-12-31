@@ -47,3 +47,9 @@ Configura Cloudflare Access para proteger el Worker. El servidor requiere `ACCES
 Configura `NOTION_TOKEN`, `NOTION_DATABASE_ID` y, si hace falta, `NOTION_DATA_SOURCE_ID` como secretos del Worker. `TZ_NAME` permite elegir la zona horaria. `NOTION_LIVE=true` habilita escrituras. `ENABLE_NOTION_CRON=true` en la configuración de despliegue habilita el cron cada diez minutos. Revisa la configuración existente antes de cambiar estos valores. Las pruebas locales no ejecutan sincronizaciones reales.
 
 Antes de habilitar escrituras, usa la comprobación de solo lectura, revisa los recuentos y conserva una copia de seguridad. Evita ejecutar dos sincronizadores sobre la misma tabla. La última ejecución programada se registra en `sync_runs`.
+
+## Uso sin conexión
+
+Después de iniciar sesión y cargar los datos, la app guarda una copia local y una cola de cambios en IndexedDB. La compilación genera un trabajador de servicio para abrir la interfaz sin conexión. Al recuperar la conexión, los cambios se envían en orden. Si hay un conflicto, la interfaz permite conservar o descartar el cambio local.
+
+La sesión local tiene una validez máxima de 30 días desde su última verificación. Cerrar sesión borra la copia del dispositivo y solicita confirmación si quedan cambios pendientes. Usa un dispositivo de confianza.

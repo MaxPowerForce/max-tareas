@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "vite --mode cloudflare-local --host 127.0.0.1",
     "dev:worker": "cf dev --mode cloudflare-worker",
-    "build:worker": "cf build --mode cloudflare-worker",
+    "build:worker": "cf build --mode cloudflare-worker && node cloudflare/build-offline.mjs .cloudflare/output/v1/workers/default/assets",
     "init:worker:local": "node cloudflare/init-local.mjs",
-    "build": "tsc -b && vite build --mode cloudflare",
+    "build": "tsc -b && vite build --mode cloudflare && node cloudflare/build-offline.mjs dist",
     "test:cloudflare": "node --test cloudflare/*.test.mjs",
     "test": "vitest run",
     "test:sync": "node tools/notion-sync/test.mjs",
