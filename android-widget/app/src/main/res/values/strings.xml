@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Max Tareas</string>
+    <string name="widget_myday_label">Mi día</string>
+    <string name="widget_myday_description">Lista de tareas pendientes de Mi día</string>
+    <string name="widget_quickadd_label">Añadir tarea</string>
+    <string name="widget_quickadd_description">Botón para escribir o dictar una nueva tarea</string>
+    <string name="shortcut_settings">Ajustes de widgets</string>
+</resources>

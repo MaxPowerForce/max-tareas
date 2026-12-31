@@ -161,3 +161,56 @@ export async function handleOfflineOperation(request, db, email) {
   });
   return handleApi(target, db, email, current ? row.data : undefined);
 }
+
+function taskOrderKey(task) {
+  if (typeof task.order === 'number' && Number.isFinite(task.order)) return task.order;
+  const parsed = typeof task.createdAt === 'string' ? Date.parse(task.createdAt) : 0;
+  return Number.isFinite(parsed) ? -parsed : 0;
+}
+
+// Endpoints mínimos para los widgets nativos de Android (protegidos por Cloudflare Access).
+export async function handleWidgetApi(request, db, identity) {
+  if (!identity || !db) return json({ error: 'Acceso denegado.' }, 403);
+  const url = new URL(request.url);
+  if (url.pathname === '/api/widget/myday' && request.method === 'GET') {
+    const records = await db.prepare("SELECT id, data FROM records WHERE kind = 'tasks'").all();
+    const tasks = records.results
+      .map((row) => ({ id: row.id, ...JSON.parse(row.data) }))
+      .filter((t) => !t.done && Boolean(t.myDay))
+      .sort((a, b) => taskOrderKey(a) - taskOrderKey(b))
+      .map((t) => ({ id: t.id, title: typeof t.title === 'string' ? t.title : '' }));
+    return json({ tasks });
+  }
+  if (url.pathname === '/api/widget/quick-add' && request.method === 'POST') {
+    if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
+      return json({ error: 'Formato incorrecto.' }, 415);
+    }
+    const text = await request.text();
+    if (text.length > 20000) return json({ error: 'Datos demasiado grandes.' }, 413);
+    let body;
+    try { body = JSON.parse(text); } catch { return json({ error: 'JSON incorrecto.' }, 400); }
+    const title = typeof body?.title === 'string' ? body.title.trim() : '';
+    if (!title || title.length > 10000) return json({ error: 'Escribe un título válido.' }, 400);
+    const now = new Date();
+    const id = crypto.randomUUID();
+    const data = {
+      title,
+      projectId: '',
+      categoryId: '',
+      placeId: '',
+      done: false,
+      important: false,
+      dueDate: null,
+      myDay: null,
+      notes: '',
+      steps: [],
+      createdAt: now.toISOString(),
+      order: -now.getTime(),
+      updatedAt: now.toISOString(),
+    };
+    await db.prepare('INSERT INTO records (kind, id, data) VALUES (?, ?, ?)')
+      .bind('tasks', id, JSON.stringify(data)).run();
+    return json({ ok: true, id, title }, 201);
+  }
+  return json({ error: 'Ruta desconocida.' }, 404);
+}

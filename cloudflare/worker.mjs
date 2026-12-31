@@ -1,5 +1,5 @@
-import { authenticate } from './auth.mjs';
-import { handleApi, handleOfflineOperation } from './api.mjs';
+import { authenticate, authenticateWidget } from './auth.mjs';
+import { handleApi, handleOfflineOperation, handleWidgetApi } from './api.mjs';
 import { createD1Store } from './sync-store.mjs';
 import { createNotionClient } from '../tools/notion-sync/notion.mjs';
 import { runScheduledSync } from './incremental-sync.mjs';
@@ -8,9 +8,15 @@ import { checkNotion } from './notion-check.mjs';
 import { secureResponse } from './security-headers.mjs';
 
 async function serve(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/widget/')) {
+      const identity = await authenticateWidget(request, env);
+      if (!identity) return Response.json({ error: 'Acceso denegado.' }, { status: 403 });
+      try { return await handleWidgetApi(request, env.DB, identity); }
+      catch { return Response.json({ error: 'No se pudo completar la operación.' }, { status: 500 }); }
+    }
     const email = await authenticate(request, env);
     if (!email) return Response.json({ error: 'Acceso denegado.' }, { status: 403 });
-    const url = new URL(request.url);
     if (url.pathname === '/api/notion-check') {
       const headers = { 'Cache-Control': 'no-store' };
       if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="widget_settings"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_settings">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="dev.mariomax.tareas"
+            android:targetClass="dev.mariomax.tareas.MainActivity">
+            <extra android:name="open_settings" android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>
