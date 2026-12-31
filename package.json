@@ -19,7 +19,7 @@
     "test:storage-browser": "node tools/test-private-storage.mjs"
   },
   "dependencies": {
-    "lucide-react": "^0.511.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
