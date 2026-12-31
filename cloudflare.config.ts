@@ -10,7 +10,7 @@ if (process.env.DEPLOY_PRODUCTION === 'true') {
 
 export default defineConfig({
   worker: {
-    name: 'max-tareas-cloudflare-test',
+    name: 'tareas',
     entrypoint: './cloudflare/worker.mjs',
     compatibilityDate: '2026-12-27',
     assets: { runWorkerFirst: true, notFoundHandling: 'single-page-application' },
